@@ -102,6 +102,27 @@ uv run pytest --cov src --cov-branch --cov-report term-missing
 pre-commit run --all-files
 ```
 
+## Dependabot の PR の自動マージ
+
+条件を満たす Dependabot の PR は、CI が通ると自動でマージされます（[zaki3mymy/nandemo-oshirase#171](https://github.com/zaki3mymy/nandemo-oshirase/issues/171) と同じ仕組み）。
+CI（`.github/workflows/ci.yml`）の最後の `auto-merge` ジョブが判定し（[zaki3mymy/actions](https://github.com/zaki3mymy/actions) の `auto-merge.yml`）、GitHub の auto-merge を予約します。
+マージは、develop の ruleset の必須チェック（`CI result` と `label-pr-by-title / label-pr-by-title`）がそろった時点で GitHub が行います。
+
+自動でマージされるのは、次をすべて満たす PR です。
+
+- Dependabot が作った、develop 向けの PR
+- `CI result` が成功している
+- メジャーアップデートを含まない（グループの PR は、どれか 1 つでもメジャーなら対象外）
+- terraform に影響がない（plan に差分がない。CI の対象のファイルが変わっておらず plan がスキップされた場合も含む）
+
+条件を満たさない PR は、これまでどおり手でマージします。
+一度予約したあとに条件を満たさなくなった場合（リベースで plan に差分が出たなど）は、次の CI で予約を解除します。
+自動マージを止めたい PR は、PR の画面で「Disable auto-merge」を押します（ただし、Dependabot が PR を更新すると、条件を満たせば再び予約されます）。
+
+auto-merge の予約は、ruleset の対象外にしていない GitHub App（merge の App）のトークンで行います。
+`GITHUB_TOKEN` でマージすると push のイベントが発火せず、develop の CD が動かないためです。
+App の Client ID と秘密鍵は、Dependabot secrets（`AUTO_MERGE_APP_CLIENT_ID`、`AUTO_MERGE_APP_PRIVATE_KEY`）に登録しています（zaki3mymy/account-baseline で管理）。
+
 ## 🤝 コントリビューション
 
 1. フィーチャーブランチ作成
