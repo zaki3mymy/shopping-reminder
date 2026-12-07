@@ -3,8 +3,8 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
-from opentelemetry._logs._internal import ProxyLoggerProvider
-from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.logs import NoOpLoggerProvider
+from opentelemetry.sdk.logs import LoggerProvider
 
 from src.shopping_reminder.config import Config, ConfigError
 from src.shopping_reminder.lambda_handler import (
@@ -303,12 +303,13 @@ class TestLambdaHandlerFlushLogs:
 
     @patch("src.shopping_reminder.lambda_handler.Config")
     def test_skips_flush_without_sdk(self, mock_config_class: Mock) -> None:
-        # SDK が設定されていないときは、API の ProxyLoggerProvider が返る（force_flush が無い）
+        # SDK が設定されていないときは、API の ProxyLoggerProvider が返る（force_flush が無い）。
+        # ProxyLoggerProvider は公開されていないので、同じく force_flush の無い公開の NoOpLoggerProvider で代える
         mock_config_class.side_effect = Exception("予期しないエラー")
 
         with patch(
             "src.shopping_reminder.lambda_handler.get_logger_provider",
-            return_value=ProxyLoggerProvider(),
+            return_value=NoOpLoggerProvider(),
         ):
             response = handler({}, None)
 
