@@ -76,7 +76,7 @@ PR のタイトル（Conventional Commits）から、種類に応じたラベル
 
 ## 必要なSecrets設定
 
-Secrets と Environment（`develop` / `prod`）は、[zaki3mymy/github](https://github.com/zaki3mymy/github) の Terraform で管理しています。CD と CI の terraform-plan は、ジョブの `environment` で次の Secrets を参照します。
+CD と CI の terraform-plan は、ジョブの `environment` で次の Secrets を参照します。
 
 - `AWS_ROLE_ARN`: OIDC認証用のAWS IAMロールARN
 - `TERRAFORM_STATE_BUCKET`: Terraformステートファイル保存用S3バケット名

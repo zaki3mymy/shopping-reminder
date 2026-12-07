@@ -117,7 +117,6 @@ Markdownファイル作成・編集時は以下を実行：
   - 本番のデプロイの後に、mainをdevelopに取り込む（`back-merge.yml`。main → develop のPRを作り、マージコミットでマージする）
 - リリースするときは、Actionsの「Create release PR」（`release-pr.yml`）を手で実行し、できたリリースPRをマージコミットでマージする（詳細は `docs/release.md`）
 - PRのタイトルはConventional Commitsの形にする。`label-pr-by-title.yml` がタイトルからラベル（`breaking` / `feat` / `fix` / `skip-release-notes`）を付ける。形が違うと失敗する
-- Environment と Secrets は [zaki3mymy/github](https://github.com/zaki3mymy/github) のTerraformで管理している
 
 ### プルリクエストタイトル規則
 
