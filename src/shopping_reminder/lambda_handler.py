@@ -7,7 +7,7 @@ from models import NotificationResult
 from notify_client import NotifyClient
 from notion_client import NotionClient
 from opentelemetry import metrics, trace
-from opentelemetry._logs import get_logger_provider
+from opentelemetry.logs import get_logger_provider
 from opentelemetry.trace import Status, StatusCode
 
 logger = get_logger(__name__)
