@@ -232,6 +232,10 @@ jobs:
       uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
       with:
         terraform_version: "~1.9.0"
+        # ラッパーは -detailed-exitcode の終了コード 2（差分あり）を 0 にして返すので、無効にする。
+        # 有効のままだと has_changes が常に false になり、plan のコメントが No changes. になって、
+        # Dependabot の PR の auto-merge でも terraform に影響がないと判定されてしまう
+        terraform_wrapper: false
 
     - name: Terraform Init
       run: |
