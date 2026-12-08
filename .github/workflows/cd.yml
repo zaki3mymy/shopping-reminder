@@ -100,21 +100,37 @@ jobs:
           -auto-approve
 
     # dev・本番とも dry run で呼び出す。Notion の読み込みと、通知API への dry_run での
-    # リクエストまでを確認する。通知は送信されない
+    # リクエストまでを確認する。通知は送信されない。
+    # Lambda の計装はイベントの headers から親のトレースを取り出すので、traceparent を入れてトレース ID を決め、
+    # 次のステップで Tempo からこの呼び出しのトレースを取る。
+    # --log-type Tail で返るログの末尾から REPORT 行を取り、コールドスタートだったか（Init Duration があるか）を残す
     - name: Test Lambda deployment
-      env:
-        PAYLOAD: '{"dry_run": true}'
+      id: invoke
       run: |
         FUNCTION_NAME=$(cd ${{ steps.config.outputs.tf_dir }} && terraform output -raw lambda_function_name)
+        TRACE_ID=$(openssl rand -hex 16)
+        echo "Trace ID: $TRACE_ID"
+        PAYLOAD=$(jq -cn --arg tp "00-$TRACE_ID-$(openssl rand -hex 8)-01" \
+          '{dry_run: true, headers: {traceparent: $tp}}')
 
         aws lambda invoke \
           --function-name "$FUNCTION_NAME" \
           --cli-binary-format raw-in-base64-out \
           --payload "$PAYLOAD" \
-          response.json
+          --log-type Tail \
+          response.json > invoke.json
         echo "Lambda response:"
         cat response.json
         echo
+
+        # ログの末尾は表示しない（アプリのログが入るため）。REPORT 行だけを出す
+        REPORT=$(jq -r '.LogResult // empty' invoke.json | base64 -d | grep '^REPORT RequestId:' || true)
+        echo "$REPORT"
+        {
+          echo "function_name=$FUNCTION_NAME"
+          echo "trace_id=$TRACE_ID"
+          if [[ "$REPORT" == *"Init Duration"* ]]; then echo "cold_start=true"; else echo "cold_start=false"; fi
+        } >> "$GITHUB_OUTPUT"
 
         STATUS_CODE=$(python3 -c 'import json; print(json.load(open("response.json")).get("statusCode"))')
         if [ "$STATUS_CODE" = "200" ]; then
@@ -124,8 +140,53 @@ jobs:
           exit 1
         fi
 
+    # Test Lambda deployment の呼び出しのトレースに、コールドスタートの初期化の span（init <関数名>）が入っていることを
+    # 確かめる。Collector の coldstart processor は、実行の span の faas.invocation_id を見て初期化の span を
+    # 実行のトレースに入れる。Python の計装の更新で属性の名前が変わったときに、何も言わずに入らなくなったことがある
+    # （src/shopping_reminder/collector.yaml の attributes/faas_invocation_id）。
+    # デプロイで Lambda が更新されなかったとき（このジョブを再実行したときなど）はウォームスタートになり、
+    # 初期化の span はできないので確かめない。トレースが Tempo に届いていなければ少し待つ
+    - name: Test the cold start span is in the trace
+      if: steps.config.outputs.env == 'dev'
+      env:
+        TEMPO_URL: ${{ secrets.GRAFANA_TEMPO_URL }}
+        TEMPO_AUTH: ${{ secrets.GRAFANA_TEMPO_AUTH }}
+        FUNCTION_NAME: ${{ steps.invoke.outputs.function_name }}
+        TRACE_ID: ${{ steps.invoke.outputs.trace_id }}
+        COLD_START: ${{ steps.invoke.outputs.cold_start }}
+      run: |
+        if [ "$COLD_START" != "true" ]; then
+          echo "::notice::The Lambda invocation was a warm start, so the cold start span test was skipped"
+          exit 0
+        fi
+
+        DEADLINE=$(( $(date +%s) + 120 ))
+        while true; do
+          HTTP_STATUS=$(curl -s -o trace.json -w "%{http_code}" \
+            -H "Authorization: $TEMPO_AUTH" -H "Accept: application/json" \
+            "$TEMPO_URL/api/v2/traces/$TRACE_ID")
+          # 実行の span（名前は関数名）が届いたら、初期化の span も同じときに届いている
+          if [ "$HTTP_STATUS" = "200" ] && jq -e --arg name "$FUNCTION_NAME" \
+            '[.. | objects | select(has("spanId") and .name == $name)] | length > 0' trace.json > /dev/null; then
+            break
+          fi
+          if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+            echo "Cold start span test failed! The trace $TRACE_ID was not found in Tempo (status: $HTTP_STATUS)"
+            exit 1
+          fi
+          sleep 15
+        done
+
+        if jq -e --arg name "init $FUNCTION_NAME" \
+          '[.. | objects | select(has("spanId") and .name == $name)] | length > 0' trace.json > /dev/null; then
+          echo "Cold start span test passed!"
+        else
+          echo "Cold start span test failed! \"init $FUNCTION_NAME\" is not in the trace $TRACE_ID"
+          exit 1
+        fi
+
     - name: Cleanup
-      run: rm -f response.json
+      run: rm -f response.json invoke.json trace.json
       if: always()
 
   # 本番（main）のデプロイが成功したら、次のバージョンのタグを打ち、GitHub リリースを作る

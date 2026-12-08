@@ -84,6 +84,8 @@ Secrets と Environment（`develop` / `prod`）は、[zaki3mymy/github](https://
 - `NOTION_DATABASE_ID`: 監視対象NotionデータベースID
 - `NOTIFY_API_KEY`: なんでもお知らせくん API のキー
 - `NOTIFY_API_URL`: なんでもお知らせくん API のベースURL
+- `GRAFANA_TEMPO_URL`: Tempo の API の URL（`develop` だけ。dev の CD で、コールドスタートの初期化の span がトレースに入っているかを確かめるのに使う）
+- `GRAFANA_TEMPO_AUTH`: Tempo の API の Authorization ヘッダーの値（`develop` だけ。トークンのスコープは `traces:read` だけ）
 
 リリース PR の作成（`release-pr.yml`）と main → develop の取り込み（`back-merge.yml`）は、Environment を使わず、リポジトリの Secrets を参照します。
 
