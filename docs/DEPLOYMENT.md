@@ -141,8 +141,8 @@ Grafana Cloud に送るための Authorization ヘッダーの値（`Basic <base
 
 | 環境 | パラメータ |
 | --- | --- |
-| dev | `/app/grafana/dev/otlp_auth` |
-| prod | `/app/grafana/prod/otlp_auth` |
+| dev | `/app/account-baseline/grafana/dev/otlp-auth` |
+| prod | `/app/account-baseline/grafana/prod/otlp-auth` |
 
 トークン（Access Policy）には、`traces:write`・`metrics:write`・`logs:write` の権限が要る。`logs:write` が無いと、ログの送信だけが 401/403 で失敗する。
 
