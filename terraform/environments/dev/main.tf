@@ -33,7 +33,7 @@ module "shopping_reminder" {
 
   # OpenTelemetry（トレース・メトリクス・ログを Grafana Cloud に送る）
   environment                 = "dev"
-  grafana_otlp_auth_parameter = "/app/grafana/dev/otlp_auth"
+  grafana_otlp_auth_parameter = "/app/account-baseline/grafana/dev/otlp-auth"
 
   # CloudWatch configuration
   cloudwatch_log_retention_days = var.cloudwatch_log_retention_days
