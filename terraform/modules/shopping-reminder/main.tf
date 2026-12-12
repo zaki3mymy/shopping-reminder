@@ -13,6 +13,10 @@ terraform {
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
+locals {
+  permissions_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/shopping-reminder-boundary"
+}
+
 # Grafana Cloud に OTLP で送るための Authorization ヘッダーの値（Basic <base64(スタックの ID:トークン)>）。
 # 環境ごとに SSM Parameter Store に置かれている（このリポジトリの外で管理する）。
 # Lambda の Collector レイヤーは SSM を読めないため、ここで読んで Lambda の環境変数に渡す。
@@ -140,6 +144,9 @@ resource "aws_lambda_permission" "allow_eventbridge" {
 # IAM role for Lambda function
 resource "aws_iam_role" "lambda_role" {
   name = "${var.lambda_function_name}-role"
+
+  # 権限の上限。上限のポリシーはこのリポジトリの外で管理する
+  permissions_boundary = local.permissions_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
