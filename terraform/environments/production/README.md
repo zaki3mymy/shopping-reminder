@@ -242,7 +242,7 @@ environment {
 
 | Name | Version |
 |------|---------|
-| <a name="provider_archive"></a> [archive](#provider\_archive) | 2.7.1 |
+| <a name="provider_archive"></a> [archive](#provider\_archive) | ~> 2.7 |
 
 ## Modules
 
