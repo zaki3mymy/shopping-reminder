@@ -9,6 +9,7 @@ repos:
     -   id: mixed-line-ending
         args: [--fix=lf]
 
+# lint と形式の検査は、ここに集めて CI でも同じものを使う（ci.yml の pre-commit ジョブ）
 -   repo: local
     hooks:
     -   id: lint
@@ -16,7 +17,12 @@ repos:
         entry: uv run ruff check
         language: python
         types: [file, python]
-        exclude: ^(tests/|scripts/).*$
+
+    -   id: format
+        name: Format Python files
+        entry: uv run ruff format
+        language: python
+        types: [file, python]
 
     -   id: type-check
         name: Type check Python files

@@ -15,11 +15,10 @@
 
 **ジョブ**:
 
-1. **lint-and-format**: ruffによるコードリント・フォーマットチェック
-2. **type-check**: mypyによる型チェック
-3. **test**: pytestによるテスト実行（カバレッジレポートをGitHub artifactsに保存）
-4. **terraform-validate**: Terraformファイルの検証
-5. **terraform-plan**: PR の向き先の環境（develop: dev、main: 本番）に対する plan（PR のときだけ）
+1. **pre-commit**: 手元と同じ pre-commit のフック（[.pre-commit-config.yaml](../../.pre-commit-config.yaml)）で、ruff・mypy・Terraform の整形と検証・TFLint・terraform-docs・Terraform のファイル構成を検査する
+   - PR では、変わったファイルだけを検査する。`.pre-commit-config.yaml`・`flake.nix`・`flake.lock`・`uv.lock` が変わった PR と、CD から呼ばれたときは、すべてのファイルを検査する
+2. **test**: pytestによるテスト実行（カバレッジレポートをGitHub artifactsに保存）
+3. **terraform-plan**: PR の向き先の環境（develop: dev、main: 本番）に対する plan（PR のときだけ）
 
 ### CD (Continuous Deployment) - `cd.yml`
 

@@ -8,6 +8,10 @@ on:
   # develop / main への push では CD（cd.yml）から呼び出す
   workflow_call:
 
+env:
+  # キャッシュ（nix のストア・uv・pre-commit）は develop・main への push で CD から呼ばれたときだけ保存する。
+  # PR で作ったキャッシュはその PR でしか使えないので、PR では読むだけにする
+  SAVE_CACHE: ${{ github.event_name != 'pull_request' }}
 
 jobs:
   # PR で、CI の対象のファイルが変わったかを判定する。変わっていなければ、ほかのジョブはスキップする。
@@ -20,6 +24,7 @@ jobs:
       pull-requests: read # PR の変更ファイルの一覧を取るため
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      all_files: ${{ steps.filter.outputs.all_files }}
 
     steps:
     - name: Check changed files
@@ -30,66 +35,117 @@ jobs:
       run: |
         if [ "${{ github.event_name }}" != "pull_request" ]; then
           echo "code=true" >> "$GITHUB_OUTPUT"
+          echo "all_files=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
         # 名前を変えたファイルは、変更前の名前も判定に入れる（src から外へ移した場合など）
         gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
           --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
         code=false
+        all_files=false
         while IFS= read -r f; do
           case "$f" in
             src/* | tests/* | terraform/* | scripts/* | \
             pyproject.toml | uv.lock | .pre-commit-config.yaml | .python-version | \
-            .github/workflows/ci.yml)
+            flake.nix | flake.lock | .github/workflows/ci.yml)
               echo "matched: $f"
               code=true
               ;;
           esac
+          # 検査の決まり（フックとそのバージョン）やツールのバージョンが変わったら、
+          # 変わっていないファイルも結果が変わりうるので、すべてのファイルを検査する
+          case "$f" in
+            .pre-commit-config.yaml | flake.nix | flake.lock | uv.lock)
+              all_files=true
+              ;;
+          esac
         done < "$RUNNER_TEMP/files.txt"
         echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+        echo "all_files=$all_files" | tee -a "$GITHUB_OUTPUT"
 
-  lint-and-format:
+  # lint・型・形式・Terraform の検査は pre-commit に集めて、手元と同じフックを flake.nix の devShell の中で実行する
+  pre-commit:
     runs-on: ubuntu-latest
-    name: Lint and Format Check
+    name: Pre-commit checks
     needs: changes
     if: needs.changes.outputs.code == 'true'
 
     steps:
+    # PR では、マージコミットとその親（マージ先のブランチ）との差分で、変わったファイルだけを検査するので、親まで取る
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-    - name: Install uv
-      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        enable-cache: true
+        fetch-depth: 2
 
-    - name: Install dependencies
-      run: uv sync --dev
+    # flakes は既定で有効。github: の入力の取得には github.token を使う
+    - name: Install Nix
+      uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
 
-    - name: Run ruff check
-      run: uv run ruff check
-
-    - name: Run ruff format check
-      run: uv run ruff format --check
-
-  type-check:
-    runs-on: ubuntu-latest
-    name: Type Check
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-    - name: Install uv
-      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    # ツールが変わるのは flake.nix・flake.lock が変わったときだけなので、それをキーにする。
+    # キーが違う古いキャッシュは復元しない（使わなくなったストアのパスまで入り、キャッシュが大きくなり続けるため）
+    - name: Cache Nix store
+      uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
       with:
-        enable-cache: true
+        primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+        save: ${{ env.SAVE_CACHE }}
 
+    # uv のパッケージのキャッシュと、pre-commit のフックの環境。保存は最後のステップで、SAVE_CACHE のときだけ行う
+    - name: Restore uv and pre-commit cache
+      id: tool-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/uv
+          ~/.cache/pre-commit
+        key: tools-${{ runner.os }}-${{ hashFiles('uv.lock', '.pre-commit-config.yaml', 'flake.lock') }}
+        restore-keys: tools-${{ runner.os }}-
+
+    # devShell の用意（ツールの取得）を、ほかのステップと分けて時間を見られるようにする
+    - name: Set up dev shell
+      run: nix develop -c pre-commit --version
+
+    # ruff・mypy のバージョンと、mypy が読む依存は uv.lock で固定している
     - name: Install dependencies
-      run: uv sync --dev
+      run: nix develop -c uv sync --dev
 
-    - name: Run mypy
-      run: uv run mypy src/
+    # terraform は flake に入れていない（unfree でビルド済みのものがない）ので、ここで入れる。tflint・terraform-docs は flake のものを使う
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      with:
+        terraform_version: "~1.9.0"
+
+    # backend（S3）に接続しないので AWS の認証情報は不要
+    - name: Terraform init (for validate)
+      run: |
+        terraform -chdir=terraform/environments/production init -backend=false
+        terraform -chdir=terraform/environments/dev init -backend=false
+
+    # pre-commit/action は内部で Node.js 20 向けの actions/cache を使うため、直接実行する。
+    # PR では、手元でコミットするときと同じく、変わったファイルだけを検査する（changes ジョブの all_files を参照）。
+    # 単体テストのフックは pre-merge-commit の段階にあり、ここでは動かない（Test のジョブで実行する）
+    - name: Run pre-commit
+      env:
+        ALL_FILES: ${{ needs.changes.outputs.all_files }}
+      run: |
+        if [ "$ALL_FILES" = "true" ]; then
+          target=(--all-files)
+        else
+          target=(--from-ref HEAD^1 --to-ref HEAD)
+        fi
+        nix develop -c pre-commit run "${target[@]}" --show-diff-on-failure --color=always
+
+    # uv のキャッシュから、CI で取り直したほうが速いもの（ビルド済みの wheel 以外）を消してから保存する
+    - name: Prune uv cache
+      if: env.SAVE_CACHE == 'true' && steps.tool-cache.outputs.cache-hit != 'true'
+      run: nix develop -c uv cache prune --ci
+
+    - name: Save uv and pre-commit cache
+      if: env.SAVE_CACHE == 'true' && steps.tool-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/uv
+          ~/.cache/pre-commit
+        key: ${{ steps.tool-cache.outputs.cache-primary-key }}
 
   test:
     runs-on: ubuntu-latest
@@ -119,76 +175,12 @@ jobs:
         path: htmlcov/
         retention-days: 30
 
-  terraform-validate:
-    runs-on: ubuntu-latest
-    name: Terraform Validation
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-    - name: Setup Terraform
-      uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-      with:
-        terraform_version: "~1.9.0"
-
-    - name: Terraform format check
-      run: terraform fmt -check -recursive terraform/
-
-    - name: Terraform validate (production)
-      run: |
-        cd terraform/environments/production
-        terraform init -backend=false
-        terraform validate
-
-    - name: Terraform validate (dev)
-      run: |
-        cd terraform/environments/dev
-        terraform init -backend=false
-        terraform validate
-
-    - name: TFLint
-      uses: reviewdog/action-tflint@8de8f6134bd8068970d7261f6b831964df82b92c # v1.29.0
-      with:
-        github_token: ${{ secrets.github_token }}
-        working_directory: terraform/
-        tflint_version: "latest"
-        tflint_config: "${{ github.workspace }}/terraform/.tflint.hcl"
-        flags: "--recursive"
-
-    - name: Terraform Docs Check - Module
-      uses: terraform-docs/gh-actions@6de6da0cefcc6b4b7a5cbea4d79d97060733093c # v1.4.1
-      with:
-        working-dir: terraform/modules/shopping-reminder/
-        output-file: README.md
-        output-method: inject
-        git-push: "false"
-        fail-on-diff: "true"
-
-    - name: Terraform Docs Check - Production
-      uses: terraform-docs/gh-actions@6de6da0cefcc6b4b7a5cbea4d79d97060733093c # v1.4.1
-      with:
-        working-dir: terraform/environments/production/
-        output-file: README.md
-        output-method: inject
-        git-push: "false"
-        fail-on-diff: "true"
-
-    - name: Terraform Docs Check - Dev
-      uses: terraform-docs/gh-actions@6de6da0cefcc6b4b7a5cbea4d79d97060733093c # v1.4.1
-      with:
-        working-dir: terraform/environments/dev/
-        output-file: README.md
-        output-method: inject
-        git-push: "false"
-        fail-on-diff: "true"
-
   terraform-plan:
     runs-on: ubuntu-latest
     name: Terraform Plan
     if: github.event_name == 'pull_request'
-    needs: terraform-validate
+    # Terraform の整形・検証・TFLint・terraform-docs の検査は pre-commit のジョブで行う
+    needs: pre-commit
     # main（リリース）への PR は本番環境、develop への PR は dev 環境に対して plan する
     environment: ${{ github.base_ref == 'main' && 'prod' || 'develop' }}
     permissions:
@@ -353,7 +345,7 @@ jobs:
     runs-on: ubuntu-latest
     name: CI result
     if: always()
-    needs: [changes, lint-and-format, type-check, test, terraform-validate, terraform-plan]
+    needs: [changes, pre-commit, test, terraform-plan]
     permissions: {}
 
     steps:
