@@ -29,13 +29,11 @@ jobs:
     secrets: inherit
     # 再利用ワークフローのジョブは、呼び出し元が許可した以上の権限を要求できない。
     # ci.yml の terraform-plan ジョブが pull-requests: write を要求するため、ここで許可する
-    # （CD では terraform-plan は実行されないが、権限のチェックは起動時に行われる）。
-    # checks: write は TFLint（reviewdog）が結果を報告するため
+    # （CD では terraform-plan は実行されないが、権限のチェックは起動時に行われる）
     permissions:
       id-token: write
       contents: read
       pull-requests: write
-      checks: write
 
   deploy:
     needs: ci
