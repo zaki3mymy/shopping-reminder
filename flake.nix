@@ -28,6 +28,8 @@
             git-secrets
             tflint
             terraform-docs
+            # Terraform のファイル構成の検査
+            conftest
             # Markdown の lint（npx -y markdownlint-cli2）
             nodejs
             # terraform は unfree でビルド済みのものがなく、ソースからのビルドに時間がかかるので入れない（別に入れる）
