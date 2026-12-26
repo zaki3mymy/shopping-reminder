@@ -170,5 +170,5 @@ Collector レイヤーは SSM Parameter Store を読めないため、Terraform 
 
 - Notion API Keyは環境変数で管理
 - AWS IAMロールは最小権限の原則で設定
-- git secretsによる認証情報漏洩チェック
+- gitleaksによる秘密情報の漏洩チェック（pre-commit と CI）
 - Terraformでsensitive変数を適切に管理

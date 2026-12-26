@@ -1,0 +1,8 @@
+# gitleaks の組み込みの決まりをそのまま使い、テストのダミーの値だけを検査から外す。
+# tests/ をファイルごと外すと、本物の秘密情報がテストに入ったときに検出できないので、値で外す
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "tests/ で使うダミーの API キー"
+regexes = ['''^(notify|secret)-key-[0-9]+$''']

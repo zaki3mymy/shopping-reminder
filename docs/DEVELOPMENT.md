@@ -8,7 +8,7 @@
 | --- | --- |
 | uv | Python と依存関係の管理 |
 | pre-commit | コミット前のチェック。開発環境に入ると、フックが自動で入る（flake.nix の `shellHook`） |
-| git-secrets | 認証情報のコミットのチェック（pre-commit） |
+| gitleaks | 秘密情報のコミットのチェック（pre-commit と CI）。テストのダミーの値は [.gitleaks.toml](../.gitleaks.toml) で外している |
 | tflint | Terraform の lint（pre-commit） |
 | terraform-docs | Terraform のドキュメントの生成（pre-commit） |
 | nodejs | Markdown の lint（`npx -y markdownlint-cli2`） |
