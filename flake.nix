@@ -25,7 +25,7 @@
             uv
             pre-commit
             # pre-commit のフックで使う
-            git-secrets
+            gitleaks
             tflint
             terraform-docs
             # Terraform のファイル構成の検査
