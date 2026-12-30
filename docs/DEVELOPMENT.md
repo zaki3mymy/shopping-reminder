@@ -7,6 +7,7 @@
 | ツール | 用途 |
 | --- | --- |
 | uv | Python と依存関係の管理 |
+| gnumake | 開発で使うコマンド（[Makefile](../Makefile) のターゲット） |
 | pre-commit | コミット前のチェック。開発環境に入ると、フックが自動で入る（flake.nix の `shellHook`） |
 | gitleaks | 秘密情報のコミットのチェック（pre-commit と CI）。テストのダミーの値は [.gitleaks.toml](../.gitleaks.toml) で外している |
 | tflint | Terraform の lint（pre-commit） |
@@ -41,14 +42,11 @@ direnv allow   # または nix develop
 ### テスト実行
 
 ```bash
-# 全テスト実行
-uv run pytest
+# 全テスト実行（カバレッジも出す）
+make test
 
 # 特定のテストファイルを実行
 uv run pytest tests/shopping_reminder/test_models.py -v
-
-# カバレッジレポート生成
-uv run pytest --cov src --cov-branch --cov-report html
 
 # E2Eテスト（外部へのアクセスは不要）
 uv run pytest tests/shopping_reminder/test_e2e.py -v
@@ -79,23 +77,25 @@ pre-commitフックにより以下が自動実行されます：
 
 ### 開発コマンド
 
+コマンドは [Makefile](../Makefile) のターゲットにまとめています。`make` だけを実行すると、一覧が出ます。pre-commit のフックも、これらのターゲットを呼びます。
+
 ```bash
 # 開発環境セットアップ（pre-commit のフックは開発環境に入ったときに自動で入る）
 uv sync --dev
 
 # コード品質チェック
-uv run ruff check src/
-uv run mypy src/
+make lint
+make type-check
 
 # フォーマット
-uv run ruff format src/
-terraform fmt -recursive terraform/
+make fmt
+make tf-fmt
 
 # テスト実行
-uv run pytest --cov src --cov-branch --cov-report term-missing
+make test
 
 # pre-commit 手動実行
-pre-commit run --all-files
+make pre-commit
 ```
 
 ## Dependabot の PR の自動マージ

@@ -46,11 +46,8 @@ terraform/
 各コンポーネントのドキュメントはterraform-docsで自動生成されます：
 
 ```bash
-# モジュール詳細ドキュメント生成
-terraform-docs --config=terraform/modules/shopping-reminder/.terraform-docs.yml terraform/modules/shopping-reminder/
-
-# 本番環境ドキュメント生成
-terraform-docs --config=terraform/environments/production/.terraform-docs.yml terraform/environments/production/
+# モジュール・本番環境・dev 環境のドキュメント生成
+make tf-docs
 ```
 
 ## セキュリティ考慮事項
