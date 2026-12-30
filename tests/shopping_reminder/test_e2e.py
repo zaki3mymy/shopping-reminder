@@ -4,8 +4,11 @@
 CD がデプロイの後に Lambda を dry run で呼び出して確かめる（.github/workflows/cd.yml）。
 """
 
+import io
 import json
+import urllib.error
 import urllib.request
+from email.message import Message
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -43,10 +46,16 @@ class FakeApis:
         assert isinstance(request.data, bytes)
         self.requests.append((request.full_url, json.loads(request.data)))
         status, body = self.responses[request.full_url]
+        payload = json.dumps(body).encode("utf-8")
+        # 本物の urlopen と同じく、4xx・5xx では HTTPError を投げる
+        if status >= 400:
+            raise urllib.error.HTTPError(
+                request.full_url, status, "error", Message(), io.BytesIO(payload)
+            )
         response = MagicMock()
         response.__enter__.return_value = response
         response.getcode.return_value = status
-        response.read.return_value = json.dumps(body).encode("utf-8")
+        response.read.return_value = payload
         return response
 
     @property
