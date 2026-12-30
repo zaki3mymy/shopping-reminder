@@ -1,219 +1,151 @@
-import os
+"""環境変数の読み込みから通知の送信までを通して確かめるテスト
+
+外部への通信（urlopen）だけを差し替える。実際の Notion API と通知API との疎通は、
+CD がデプロイの後に Lambda を dry run で呼び出して確かめる（.github/workflows/cd.yml）。
+"""
+
+import io
+import json
+import urllib.error
+import urllib.request
+from email.message import Message
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
+from lambda_handler import handler
 
-from src.shopping_reminder.config import Config
-from src.shopping_reminder.lambda_handler import handler
+NOTION_URL = "https://api.notion.com/v1/databases/test-database/query"
+NOTIFY_URL = "https://notify.example.com/prod/notify"
 
 
-class TestE2E:
-    """
-    エンドツーエンドテスト
+class FakeApis:
+    """Notion API と通知API の代わりに応答し、受け取ったリクエストを記録する"""
 
-    これらのテストは実際のNotion APIを使用するため、以下の環境変数が必要です：
-    - NOTION_API_KEY_TEST: テスト用のNotion API キー
-    - NOTION_DATABASE_ID_TEST: テスト用のデータベースID
-    - NOTION_PAGE_ID_TEST: テスト用のページID
+    def __init__(self) -> None:
+        self.responses: dict[str, tuple[int, dict[str, Any]]] = {
+            NOTION_URL: (200, {"results": [], "has_more": False}),
+            NOTIFY_URL: (200, {"message": "ok"}),
+        }
+        self.requests: list[tuple[str, dict[str, Any]]] = []
 
-    これらの環境変数が設定されていない場合、テストはスキップされます。
-    """
+    def set_unchecked_items(self, *names: str) -> None:
+        results = [
+            {
+                "id": f"id-{name}",
+                "properties": {
+                    "名前": {"title": [{"text": {"content": name}}]},
+                    "完了": {"checkbox": False},
+                },
+            }
+            for name in names
+        ]
+        self.responses[NOTION_URL] = (200, {"results": results, "has_more": False})
 
-    def setup_method(self) -> None:
-        """各テストメソッドの前に実行される"""
-        # 本番用の環境変数をバックアップ
-        self.original_api_key = os.environ.get("NOTION_API_KEY")
-        self.original_database_id = os.environ.get("NOTION_DATABASE_ID")
-        self.original_page_id = os.environ.get("NOTION_PAGE_ID")
-
-        # テスト用の環境変数を設定
-        test_api_key = os.environ.get("NOTION_API_KEY_TEST")
-        test_database_id = os.environ.get("NOTION_DATABASE_ID_TEST")
-        test_page_id = os.environ.get("NOTION_PAGE_ID_TEST")
-
-        if test_api_key:
-            os.environ["NOTION_API_KEY"] = test_api_key
-        if test_database_id:
-            os.environ["NOTION_DATABASE_ID"] = test_database_id
-        if test_page_id:
-            os.environ["NOTION_PAGE_ID"] = test_page_id
-
-    def teardown_method(self) -> None:
-        """各テストメソッドの後に実行される"""
-        # 元の環境変数を復元
-        if self.original_api_key is not None:
-            os.environ["NOTION_API_KEY"] = self.original_api_key
-        elif "NOTION_API_KEY" in os.environ:
-            del os.environ["NOTION_API_KEY"]
-
-        if self.original_database_id is not None:
-            os.environ["NOTION_DATABASE_ID"] = self.original_database_id
-        elif "NOTION_DATABASE_ID" in os.environ:
-            del os.environ["NOTION_DATABASE_ID"]
-
-        if self.original_page_id is not None:
-            os.environ["NOTION_PAGE_ID"] = self.original_page_id
-        elif "NOTION_PAGE_ID" in os.environ:
-            del os.environ["NOTION_PAGE_ID"]
-
-    def _has_test_credentials(self) -> bool:
-        """テスト用の認証情報が設定されているかを確認"""
-        return all(
-            [
-                os.environ.get("NOTION_API_KEY_TEST"),
-                os.environ.get("NOTION_DATABASE_ID_TEST"),
-                os.environ.get("NOTION_PAGE_ID_TEST"),
-            ]
-        )
-
-    @pytest.mark.skipif(
-        not os.environ.get("NOTION_API_KEY_TEST"),
-        reason="Test requires NOTION_API_KEY_TEST environment variable",
-    )
-    def test_config_loading_with_test_credentials(self) -> None:
-        """テスト用認証情報での設定読み込みテスト"""
-        if not self._has_test_credentials():
-            pytest.skip("Test credentials not available")
-
-        config = Config()
-        assert config.notion_api_key == os.environ["NOTION_API_KEY_TEST"]
-        assert config.notion_database_id == os.environ["NOTION_DATABASE_ID_TEST"]
-        assert config.notion_page_id == os.environ["NOTION_PAGE_ID_TEST"]
-
-    @pytest.mark.skipif(
-        not os.environ.get("NOTION_API_KEY_TEST"),
-        reason="Test requires NOTION_API_KEY_TEST environment variable",
-    )
-    def test_lambda_handler_integration(self) -> None:
-        """Lambda ハンドラーの統合テスト"""
-        if not self._has_test_credentials():
-            pytest.skip("Test credentials not available")
-
-        # Lambda イベントとコンテキストのダミー
-        event: dict[str, Any] = {}
-
-        # Mock context object
-        class MockLambdaContext:
-            def __init__(self) -> None:
-                self.function_name = "test-shopping-reminder"
-                self.aws_request_id = "test-request-id"
-                self.remaining_time_in_millis = lambda: 30000
-
-        context = MockLambdaContext()
-
-        # Lambda ハンドラーを実行
-        response = handler(event, context)
-
-        # レスポンスの検証
-        assert response["statusCode"] in [200, 500]  # 成功またはエラー
-        assert "Content-Type" in response["headers"]
-        assert response["headers"]["Content-Type"] == "application/json"
-        assert "body" in response
-
-        # レスポンスボディをパース
-        import json
-
-        body = json.loads(response["body"])
-
-        assert "success" in body
-        assert "message" in body
-        assert isinstance(body["success"], bool)
-        assert isinstance(body["message"], str)
-
-        # 成功の場合のレスポンス検証
-        if response["statusCode"] == 200:
-            assert body["success"] is True
-            # メッセージに日本語が含まれていることを確認
-            assert any(char in body["message"] for char in "未チェック項目通知")
-
-        # エラーの場合のレスポンス検証
-        if response["statusCode"] == 500:
-            assert body["success"] is False
-            assert "error" in body
-            assert isinstance(body["error"], str)
-
-    def test_missing_test_credentials(self) -> None:
-        """テスト用認証情報が欠如している場合のテスト"""
-        # 全ての環境変数をクリア
-        original_vars = {}
-        for key in ["NOTION_API_KEY", "NOTION_DATABASE_ID", "NOTION_PAGE_ID"]:
-            original_vars[key] = os.environ.get(key)
-            if key in os.environ:
-                del os.environ[key]
-
-        try:
-            event: dict[str, Any] = {}
-            context = type("MockContext", (), {"function_name": "test"})()
-
-            response = handler(event, context)
-
-            # 設定エラーが発生することを確認
-            assert response["statusCode"] == 400
-
-            import json
-
-            body = json.loads(response["body"])
-            assert body["success"] is False
-            assert "設定エラー" in body["message"]
-
-        finally:
-            # 環境変数を復元
-            for key, value in original_vars.items():
-                if value is not None:
-                    os.environ[key] = value
-
-    @pytest.mark.skipif(
-        not os.environ.get("NOTION_API_KEY_TEST"),
-        reason="Test requires NOTION_API_KEY_TEST environment variable",
-    )
-    def test_notion_client_integration(self) -> None:
-        """Notion クライアントの統合テスト"""
-        if not self._has_test_credentials():
-            pytest.skip("Test credentials not available")
-
-        from src.shopping_reminder.notion_client import NotionClient
-
-        config = Config()
-        client = NotionClient(config)
-
-        # データベースクエリのテスト
-        try:
-            items = client.query_unchecked_items()
-            assert isinstance(items, list)
-            # 各項目がShoppingItemのインスタンスであることを確認
-            from src.shopping_reminder.models import ShoppingItem
-
-            for item in items:
-                assert isinstance(item, ShoppingItem)
-                assert hasattr(item, "id")
-                assert hasattr(item, "name")
-                assert hasattr(item, "checked")
-                assert isinstance(item.checked, bool)
-
-        except Exception as e:
-            # API エラーの場合は適切な例外がスローされることを確認
-            from src.shopping_reminder.notion_client import NotionAPIError
-
-            if not isinstance(e, NotionAPIError):
-                # NotionAPIError以外の例外は再発生させる
-                raise
-
-    def test_e2e_documentation(self) -> None:
-        """E2Eテストのドキュメンテーション確認"""
-        # このテストは必要な環境変数についてドキュメント化する
-        required_vars = ["NOTION_API_KEY_TEST", "NOTION_DATABASE_ID_TEST", "NOTION_PAGE_ID_TEST"]
-
-        missing_vars = []
-        for var in required_vars:
-            if not os.environ.get(var):
-                missing_vars.append(var)
-
-        if missing_vars:
-            message = (
-                f"E2Eテストを実行するには以下の環境変数が必要です: {', '.join(missing_vars)}\n"
-                "これらはテスト専用のNotion workspaceとdatabaseを参照する必要があります。"
+    def urlopen(self, request: urllib.request.Request) -> MagicMock:
+        assert isinstance(request.data, bytes)
+        self.requests.append((request.full_url, json.loads(request.data)))
+        status, body = self.responses[request.full_url]
+        payload = json.dumps(body).encode("utf-8")
+        # 本物の urlopen と同じく、4xx・5xx では HTTPError を投げる
+        if status >= 400:
+            raise urllib.error.HTTPError(
+                request.full_url, status, "error", Message(), io.BytesIO(payload)
             )
-            pytest.skip(message)
-        else:
-            # 全ての環境変数が設定されている場合は成功
-            assert True
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.getcode.return_value = status
+        response.read.return_value = payload
+        return response
+
+    @property
+    def notifications(self) -> list[dict[str, Any]]:
+        return [body for url, body in self.requests if url == NOTIFY_URL]
+
+
+@pytest.fixture
+def apis(monkeypatch: pytest.MonkeyPatch) -> FakeApis:
+    monkeypatch.setenv("NOTION_API_KEY", "test-notion-key")
+    monkeypatch.setenv("NOTION_DATABASE_ID", "test-database")
+    monkeypatch.setenv("NOTIFY_API_KEY", "test-notify-key")
+    monkeypatch.setenv("NOTIFY_API_URL", "https://notify.example.com/prod")
+    fake = FakeApis()
+    monkeypatch.setattr(urllib.request, "urlopen", fake.urlopen)
+    return fake
+
+
+def test_notifies_unchecked_items(apis: FakeApis) -> None:
+    apis.set_unchecked_items("牛乳", "パン")
+
+    response = handler({}, None)
+
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"]) == {
+        "success": True,
+        "message": "2件の未チェック項目について通知を送信しました。",
+    }
+    assert apis.notifications == [
+        {
+            "message": (
+                "🛒 2件の未チェック項目があります:\n\n"
+                "• 牛乳\n"
+                "• パン\n"
+                "\n買い忘れがないよう確認をお願いします！"
+            )
+        }
+    ]
+
+
+def test_dry_run_is_passed_to_notify_api(apis: FakeApis) -> None:
+    apis.set_unchecked_items("牛乳")
+
+    response = handler({"dry_run": True}, None)
+
+    assert response["statusCode"] == 200
+    assert [body["dry_run"] for body in apis.notifications] == [True]
+
+
+def test_does_not_notify_without_unchecked_items(apis: FakeApis) -> None:
+    response = handler({}, None)
+
+    assert response["statusCode"] == 200
+    assert apis.notifications == []
+
+
+def test_returns_500_without_notifying_when_notion_fails(apis: FakeApis) -> None:
+    apis.responses[NOTION_URL] = (401, {"message": "Unauthorized"})
+
+    response = handler({}, None)
+
+    assert response["statusCode"] == 500
+    body = json.loads(response["body"])
+    assert body["success"] is False
+    assert "Unauthorized" in body["error"]
+    assert apis.notifications == []
+
+
+def test_returns_500_when_notify_api_fails(apis: FakeApis) -> None:
+    apis.set_unchecked_items("牛乳")
+    apis.responses[NOTIFY_URL] = (403, {"message": "Forbidden"})
+
+    response = handler({}, None)
+
+    assert response["statusCode"] == 500
+    body = json.loads(response["body"])
+    assert body["success"] is False
+    assert "Forbidden" in body["error"]
+
+
+def test_returns_400_without_calling_apis_when_config_is_missing(
+    apis: FakeApis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NOTION_API_KEY")
+
+    response = handler({}, None)
+
+    assert response["statusCode"] == 400
+    body = json.loads(response["body"])
+    assert body["success"] is False
+    assert "設定エラー" in body["message"]
+    assert "NOTION_API_KEY" in body["error"]
+    assert apis.requests == []

@@ -187,13 +187,3 @@ cat response.json
 # プロジェクトリソース一覧
 aws resource-groups list-group-resources --group-name shopping-reminder-resources
 ```
-
-## 開発とテスト
-
-モジュールの開発・テスト時は、以下の環境変数を設定してください：
-
-```bash
-export NOTION_API_KEY_TEST="secret_test_key"
-export NOTION_DATABASE_ID_TEST="test-database-id"
-export NOTION_PAGE_ID_TEST="test-page-id"
-```

@@ -1,10 +1,11 @@
+import io
 import json
+import urllib.error
 from unittest.mock import Mock, patch
 
 import pytest
-
-from src.shopping_reminder.config import Config
-from src.shopping_reminder.notion_client import NotionAPIError, NotionClient
+from config import Config
+from notion_client import NotionAPIError, NotionClient
 
 
 class TestNotionClient:
@@ -120,6 +121,31 @@ class TestNotionClient:
         assert len(items) == 2
         assert items[0].name == "牛乳"
         assert items[1].name == "パン"
+        expected_filter = {"property": "完了", "checkbox": {"equals": False}}
+        assert [json.loads(call.args[0].data) for call in mock_urlopen.call_args_list] == [
+            {"filter": expected_filter, "page_size": 100},
+            {"filter": expected_filter, "page_size": 100, "start_cursor": "cursor123"},
+        ]
+
+    @patch("urllib.request.urlopen")
+    def test_request_to_notion_api(
+        self, mock_urlopen: Mock, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mock_response = Mock()
+        mock_response.read.return_value = b'{"results": [], "has_more": false}'
+        mock_response.getcode.return_value = 200
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
+        self.client.query_unchecked_items()
+
+        request = mock_urlopen.call_args.args[0]
+        assert request.full_url == "https://api.notion.com/v1/databases/test_database_id/query"
+        assert request.get_method() == "POST"
+        assert request.get_header("Authorization") == "Bearer secret_test_key"
+        assert request.get_header("Content-type") == "application/json"
+        assert request.get_header("Notion-version") == "2022-06-28"
+        assert "Request headers" in caplog.text
+        assert "secret_test_key" not in caplog.text
 
     @patch("urllib.request.urlopen")
     def test_query_unchecked_items_api_error(self, mock_urlopen: Mock) -> None:
@@ -136,9 +162,7 @@ class TestNotionClient:
 
     @patch("urllib.request.urlopen")
     def test_http_error_without_fp(self, mock_urlopen: Mock) -> None:
-        """HTTPError で e.fp が None の場合のテスト（行136-137をカバー）"""
-        import urllib.error
-
+        """HTTPError で e.fp が None の場合のテスト"""
         # HTTPErrorのモックを作成し、fpをNoneに設定
         http_error = urllib.error.HTTPError(
             url="https://test.com", code=500, msg="Internal Server Error", hdrs={}, fp=None
@@ -151,10 +175,23 @@ class TestNotionClient:
         assert "HTTP error 500" in str(exc_info.value)
 
     @patch("urllib.request.urlopen")
+    def test_http_error_includes_response_body(self, mock_urlopen: Mock) -> None:
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url="https://test.com",
+            code=404,
+            msg="Not Found",
+            hdrs={},
+            fp=io.BytesIO("見つかりません".encode()),
+        )
+
+        with pytest.raises(NotionAPIError) as exc_info:
+            self.client.query_unchecked_items()
+
+        assert str(exc_info.value) == "HTTP error 404: 見つかりません"
+
+    @patch("urllib.request.urlopen")
     def test_url_error(self, mock_urlopen: Mock) -> None:
         """URLError の場合のテスト"""
-        import urllib.error
-
         url_error = urllib.error.URLError("Connection refused")
         mock_urlopen.side_effect = url_error
 

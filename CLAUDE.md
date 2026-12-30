@@ -24,9 +24,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### テスト実行
 
 - `uv run pytest` - 全テストを実行
-- `uv run pytest tests/shopping-reminder/test_specific.py` - 特定テストファイルを実行
+- `uv run pytest tests/shopping_reminder/test_specific.py` - 特定テストファイルを実行
 - `uv run pytest -k "test_name"` - パターンマッチするテストを実行
-- `uv run pytest tests/shopping-reminder/test_e2e.py` - E2Eテストを実行
+- `uv run pytest tests/shopping_reminder/test_e2e.py` - E2Eテストを実行（外部へのアクセスは不要）
 - カバレッジレポートは自動でterm、XML、HTML形式で生成される
 
 ### pre-commitフック
@@ -62,7 +62,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - pytestでカバレッジ有効化（デフォルト）
 - src/ ディレクトリのブランチカバレッジレポート生成
 - tests/ ディレクトリからテスト自動検出
-- E2Eテスト用の環境変数: `NOTION_API_KEY_TEST`, `NOTION_DATABASE_ID_TEST`, `NOTION_PAGE_ID_TEST`
+- E2Eテストは、Notion APIと通知APIへの通信だけを差し替え、handler を通して動かす。実際のAPIとの疎通は、CDがデプロイ後にLambdaをdry runで呼び出して確かめる
+- テストからは、Lambda と同じく `from config import Config` のように import する（`src.shopping_reminder.config` から import すると、アプリが使うものとは別のクラスになる）
 
 ## 技術仕様
 

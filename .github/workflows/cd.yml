@@ -172,7 +172,7 @@ jobs:
             echo "Cold start span test failed! The trace $TRACE_ID was not found in Tempo (status: $HTTP_STATUS)"
             exit 1
           fi
-          sleep 15
+          sleep 5
         done
 
         if jq -e --arg name "init $FUNCTION_NAME" \

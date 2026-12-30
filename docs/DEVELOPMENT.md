@@ -36,7 +36,7 @@ direnv allow   # または nix develop
 - **TDD（Test-Driven Development）** によるアプローチ
 - **100%テストカバレッジ** を目標
 - **単体テスト**: モジュール単位のテスト
-- **E2Eテスト**: 実際のNotion APIを使用した統合テスト
+- **E2Eテスト**: 環境変数の読み込みから通知の送信までを通して動かすテスト。Notion APIと通知APIへの通信だけを差し替える（実際のAPIとの疎通は、CDがデプロイ後にLambdaをdry runで呼び出して確かめる）
 
 ### テスト実行
 
@@ -50,11 +50,7 @@ uv run pytest tests/shopping_reminder/test_models.py -v
 # カバレッジレポート生成
 uv run pytest --cov src --cov-branch --cov-report html
 
-# E2Eテスト（テスト用環境変数必須）
-# 以下の環境変数が必要（本番用とは別のテスト用環境）：
-# - NOTION_API_KEY_TEST: テスト用のNotion API キー
-# - NOTION_DATABASE_ID_TEST: テスト用のデータベースID
-# - NOTION_PAGE_ID_TEST: テスト用のページID
+# E2Eテスト（外部へのアクセスは不要）
 uv run pytest tests/shopping_reminder/test_e2e.py -v
 
 # Lambdaハンドラーの動作確認

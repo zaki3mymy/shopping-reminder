@@ -2,7 +2,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from src.shopping_reminder.logger import get_logger
+from logger import LOG_FORMAT, get_logger
 
 
 @contextmanager
@@ -26,6 +26,7 @@ class TestGetLogger:
         # アプリのログはルートまで届かないといけない
         logger = get_logger("test_logger.propagate")
 
+        assert logger.name == "test_logger.propagate"
         assert logger.propagate is True
         assert logger.handlers == []
         assert logger.level == logging.INFO
@@ -37,6 +38,8 @@ class TestGetLogger:
 
         assert len(added) == 1
         assert isinstance(added[0], logging.StreamHandler)
+        assert added[0].formatter is not None
+        assert added[0].formatter._fmt == LOG_FORMAT
 
     def test_keeps_existing_root_handlers(self) -> None:
         # Lambda では、ランタイムと OTel の計装がルートロガーにハンドラーを付けている

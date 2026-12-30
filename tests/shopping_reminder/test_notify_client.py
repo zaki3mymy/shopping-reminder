@@ -1,10 +1,11 @@
+import io
 import json
 import urllib.error
 from unittest.mock import Mock, patch
 
-from src.shopping_reminder.config import Config
-from src.shopping_reminder.models import ShoppingItem
-from src.shopping_reminder.notify_client import NotifyAPIError, NotifyClient
+from config import Config
+from models import ShoppingItem
+from notify_client import NotifyAPIError, NotifyClient
 
 
 class TestNotifyClient:
@@ -65,6 +66,7 @@ class TestNotifyClient:
         assert result.success is False
         assert "通知の送信に失敗しました" in result.message
         assert "400" in result.error
+        assert "No message or messages key found" in result.error
 
     @patch("urllib.request.urlopen")
     def test_send_notification_http_error(self, mock_urlopen: Mock) -> None:
@@ -83,6 +85,21 @@ class TestNotifyClient:
         assert result.success is False
         assert "通知の送信に失敗しました" in result.message
         assert "HTTP error 500" in result.error
+
+    @patch("urllib.request.urlopen")
+    def test_send_notification_http_error_includes_response_body(self, mock_urlopen: Mock) -> None:
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url="https://example.com/prod/notify",
+            code=403,
+            msg="Forbidden",
+            hdrs={},
+            fp=io.BytesIO("キーが無効です".encode()),
+        )
+
+        result = self.client.send_notification([ShoppingItem("1", "牛乳", False)])
+
+        assert result.success is False
+        assert result.error == "HTTP error 403: キーが無効です"
 
     @patch("urllib.request.urlopen")
     def test_send_notification_url_error(self, mock_urlopen: Mock) -> None:
@@ -132,8 +149,7 @@ class TestNotifyClient:
         assert "• 卵" in message
 
     @patch("urllib.request.urlopen")
-    def test_request_uses_api_key_header(self, mock_urlopen: Mock) -> None:
-        """x-api-key ヘッダーが正しく設定されることを確認"""
+    def test_request_to_notify_api(self, mock_urlopen: Mock) -> None:
         mock_response_data = {"message": "Successfully sent 1 message(s)"}
         mock_response = Mock()
         mock_response.read.return_value = json.dumps(mock_response_data).encode("utf-8")
@@ -145,7 +161,11 @@ class TestNotifyClient:
 
         call_args = mock_urlopen.call_args
         request = call_args[0][0]
+        assert request.full_url == "https://example.com/prod/notify"
+        assert request.get_method() == "POST"
         assert request.get_header("X-api-key") == "test_notify_key"
+        assert request.get_header("Content-type") == "application/json"
+        assert "牛乳" in json.loads(request.data)["message"]
 
     @patch("urllib.request.urlopen")
     def test_send_notification_dry_run(self, mock_urlopen: Mock) -> None:

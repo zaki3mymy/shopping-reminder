@@ -163,8 +163,7 @@ Collector レイヤーは SSM Parameter Store を読めないため、Terraform 
    - Lambda設定の確認（タイムアウト、メモリ等）
 
 3. **テスト失敗**
-   - 必要な環境変数のE2Eテスト用設定
-   - Notion API接続確認
+   - `uv run pytest` を手元で実行して再現する（環境変数や外部への接続は不要）
 
 ## 🔒 セキュリティ考慮事項
 
