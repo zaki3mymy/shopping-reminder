@@ -16,7 +16,7 @@
 **ジョブ**:
 
 1. **pre-commit**: 手元と同じ pre-commit のフック（[.pre-commit-config.yaml](../../.pre-commit-config.yaml)）で、ruff・mypy・Terraform の整形と検証・TFLint・terraform-docs・Terraform のファイル構成を検査する
-   - PR では、変わったファイルだけを検査する。`.pre-commit-config.yaml`・`flake.nix`・`flake.lock`・`uv.lock` が変わった PR と、CD から呼ばれたときは、すべてのファイルを検査する
+   - PR では、変わったファイルに関わるフックだけを動かす。`.pre-commit-config.yaml`・`Makefile`・`flake.nix`・`flake.lock`・`uv.lock` が変わった PR と、CD から呼ばれたときは、すべてのファイルを検査する
 2. **test**: pytestによるテスト実行（カバレッジレポートをGitHub artifactsに保存）
 3. **terraform-plan**: PR の向き先の環境（develop: dev、main: 本番）に対する plan（PR のときだけ）
 
@@ -102,20 +102,22 @@ CIで実行されるチェックをローカルで事前確認：
 
 ```bash
 # リント・フォーマットチェック
-uv run ruff check
-uv run ruff format --check
+make lint
+make fmt
 
 # 型チェック
-uv run mypy src/
+make type-check
 
 # テスト実行
-uv run pytest --cov-report=term
+make test
 
 # Terraform検証
-terraform fmt -check -recursive terraform/
-cd terraform/environments/production
-terraform init -backend=false
-terraform validate
+make tf-fmt
+make tf-validate
+make tf-lint
+
+# pre-commit のフックをまとめて、すべてのファイルに実行
+make pre-commit
 ```
 
 ## 品質ゲート

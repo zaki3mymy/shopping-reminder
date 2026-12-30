@@ -43,6 +43,8 @@ indent-width = 4
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+# パスを渡さないと、Markdown の中の Python のコードも整形するので外す（フックは .py を変えたときだけ動く）
+exclude = ["*.md"]
 [tool.ruff.lint.isort]
 known-first-party = ["shopping_reminder"]
 
