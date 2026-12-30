@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### テスト実行
 
 - `uv run pytest` - 全テストを実行
-- `uv run pytest tests/shopping-reminder/test_specific.py` - 特定テストファイルを実行
+- `uv run pytest tests/shopping_reminder/test_specific.py` - 特定テストファイルを実行
 - `uv run pytest -k "test_name"` - パターンマッチするテストを実行
 - `uv run pytest tests/shopping_reminder/test_e2e.py` - E2Eテストを実行（外部へのアクセスは不要）
 - カバレッジレポートは自動でterm、XML、HTML形式で生成される
