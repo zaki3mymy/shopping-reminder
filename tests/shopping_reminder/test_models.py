@@ -1,8 +1,7 @@
 from typing import Any
 
 import pytest
-
-from src.shopping_reminder.models import NotificationResult, NotionDatabaseItem, ShoppingItem
+from models import NotificationResult, NotionDatabaseItem, ShoppingItem
 
 
 class TestShoppingItem:
@@ -23,10 +22,17 @@ class TestShoppingItem:
         item2 = ShoppingItem(id="123", name="牛乳", checked=False)
         assert item1 == item2
 
-    def test_shopping_item_inequality(self) -> None:
-        item1 = ShoppingItem(id="123", name="牛乳", checked=False)
-        item2 = ShoppingItem(id="456", name="パン", checked=True)
-        assert item1 != item2
+    @pytest.mark.parametrize(
+        "other",
+        [
+            ShoppingItem(id="456", name="牛乳", checked=False),
+            ShoppingItem(id="123", name="パン", checked=False),
+            ShoppingItem(id="123", name="牛乳", checked=True),
+        ],
+        ids=["id", "name", "checked"],
+    )
+    def test_shopping_item_inequality(self, other: ShoppingItem) -> None:
+        assert ShoppingItem(id="123", name="牛乳", checked=False) != other
 
     def test_shopping_item_equality_with_non_shopping_item(self) -> None:
         """異なる型のオブジェクトとの比較テスト（行13をカバー）"""

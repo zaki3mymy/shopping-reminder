@@ -3,16 +3,15 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
-from opentelemetry.logs import NoOpLoggerProvider
-from opentelemetry.sdk.logs import LoggerProvider
-
-from src.shopping_reminder.config import Config, ConfigError
-from src.shopping_reminder.lambda_handler import (
+from config import Config, ConfigError
+from lambda_handler import (
     LOG_FLUSH_TIMEOUT_MILLIS,
     ShoppingReminderProcessor,
     handler,
 )
-from src.shopping_reminder.models import NotificationResult, ShoppingItem
+from models import NotificationResult, ShoppingItem
+from opentelemetry.logs import NoOpLoggerProvider
+from opentelemetry.sdk.logs import LoggerProvider
 
 
 class TestShoppingReminderProcessor:
@@ -33,8 +32,8 @@ class TestShoppingReminderProcessor:
         assert self.processor.notion_client is not None
         assert self.processor.notify_client is not None
 
-    @patch("src.shopping_reminder.lambda_handler.NotifyClient")
-    @patch("src.shopping_reminder.lambda_handler.NotionClient")
+    @patch("lambda_handler.NotifyClient")
+    @patch("lambda_handler.NotionClient")
     def test_process_with_unchecked_items(
         self, mock_notion_client_class: Mock, mock_notify_client_class: Mock
     ) -> None:
@@ -58,8 +57,8 @@ class TestShoppingReminderProcessor:
         mock_notion.query_unchecked_items.assert_called_once()
         mock_notify.send_notification.assert_called_once_with(unchecked_items, dry_run=False)
 
-    @patch("src.shopping_reminder.lambda_handler.NotifyClient")
-    @patch("src.shopping_reminder.lambda_handler.NotionClient")
+    @patch("lambda_handler.NotifyClient")
+    @patch("lambda_handler.NotionClient")
     def test_process_with_no_unchecked_items(
         self, mock_notion_client_class: Mock, mock_notify_client_class: Mock
     ) -> None:
@@ -81,8 +80,8 @@ class TestShoppingReminderProcessor:
         mock_notion.query_unchecked_items.assert_called_once()
         mock_notify.send_notification.assert_called_once_with([], dry_run=False)
 
-    @patch("src.shopping_reminder.lambda_handler.NotifyClient")
-    @patch("src.shopping_reminder.lambda_handler.NotionClient")
+    @patch("lambda_handler.NotifyClient")
+    @patch("lambda_handler.NotionClient")
     def test_process_with_query_error(
         self, mock_notion_client_class: Mock, mock_notify_client_class: Mock
     ) -> None:
@@ -99,8 +98,8 @@ class TestShoppingReminderProcessor:
         assert "処理中にエラーが発生しました" in result.message
         assert "データベースクエリエラー" in result.error
 
-    @patch("src.shopping_reminder.lambda_handler.NotifyClient")
-    @patch("src.shopping_reminder.lambda_handler.NotionClient")
+    @patch("lambda_handler.NotifyClient")
+    @patch("lambda_handler.NotionClient")
     def test_process_with_notification_error(
         self, mock_notion_client_class: Mock, mock_notify_client_class: Mock
     ) -> None:
@@ -122,8 +121,8 @@ class TestShoppingReminderProcessor:
         assert "通知の送信に失敗しました" in result.message
         assert "API key が無効です" in result.error
 
-    @patch("src.shopping_reminder.lambda_handler.NotifyClient")
-    @patch("src.shopping_reminder.lambda_handler.NotionClient")
+    @patch("lambda_handler.NotifyClient")
+    @patch("lambda_handler.NotionClient")
     def test_process_dry_run_sends_notification_as_dry_run(
         self, mock_notion_client_class: Mock, mock_notify_client_class: Mock
     ) -> None:
@@ -146,8 +145,8 @@ class TestShoppingReminderProcessor:
 
 
 class TestLambdaHandler:
-    @patch("src.shopping_reminder.lambda_handler.Config")
-    @patch("src.shopping_reminder.lambda_handler.ShoppingReminderProcessor")
+    @patch("lambda_handler.Config")
+    @patch("lambda_handler.ShoppingReminderProcessor")
     def test_handler_dry_run(self, mock_processor_class: Mock, mock_config_class: Mock) -> None:
         mock_processor = Mock()
         mock_processor_class.return_value = mock_processor
@@ -170,8 +169,8 @@ class TestLambdaHandler:
             {"dry_run": "true"},
         ],
     )
-    @patch("src.shopping_reminder.lambda_handler.Config")
-    @patch("src.shopping_reminder.lambda_handler.ShoppingReminderProcessor")
+    @patch("lambda_handler.Config")
+    @patch("lambda_handler.ShoppingReminderProcessor")
     def test_handler_not_dry_run(
         self, mock_processor_class: Mock, mock_config_class: Mock, event: Any
     ) -> None:
@@ -183,8 +182,8 @@ class TestLambdaHandler:
 
         mock_processor.process.assert_called_once_with(dry_run=False)
 
-    @patch("src.shopping_reminder.lambda_handler.Config")
-    @patch("src.shopping_reminder.lambda_handler.ShoppingReminderProcessor")
+    @patch("lambda_handler.Config")
+    @patch("lambda_handler.ShoppingReminderProcessor")
     def test_handler_success(self, mock_processor_class: Mock, mock_config_class: Mock) -> None:
         # モックの設定
         mock_config = Mock()
@@ -214,10 +213,7 @@ class TestLambdaHandler:
         mock_processor.process.assert_called_once()
 
     def test_handler_config_error(self) -> None:
-        with (
-            patch("src.shopping_reminder.lambda_handler.Config") as mock_config,
-            patch("src.shopping_reminder.lambda_handler.ConfigError", ConfigError),
-        ):
+        with patch("lambda_handler.Config") as mock_config:
             mock_config.side_effect = ConfigError("NOTION_API_KEY is required")
 
             event: dict[str, Any] = {}
@@ -231,8 +227,8 @@ class TestLambdaHandler:
             assert "設定エラー" in body["message"]
             assert "NOTION_API_KEY is required" in body["error"]
 
-    @patch("src.shopping_reminder.lambda_handler.Config")
-    @patch("src.shopping_reminder.lambda_handler.ShoppingReminderProcessor")
+    @patch("lambda_handler.Config")
+    @patch("lambda_handler.ShoppingReminderProcessor")
     def test_handler_processing_error(
         self, mock_processor_class: Mock, mock_config_class: Mock
     ) -> None:
@@ -258,7 +254,7 @@ class TestLambdaHandler:
         assert "処理中にエラーが発生しました" in body["message"]
         assert "データベースクエリエラー" in body["error"]
 
-    @patch("src.shopping_reminder.lambda_handler.Config")
+    @patch("lambda_handler.Config")
     def test_handler_unexpected_error(self, mock_config_class: Mock) -> None:
         mock_config_class.side_effect = Exception("予期しないエラー")
 
@@ -275,14 +271,12 @@ class TestLambdaHandler:
 
 
 class TestLambdaHandlerFlushLogs:
-    @patch("src.shopping_reminder.lambda_handler.Config")
+    @patch("lambda_handler.Config")
     def test_flushes_logs_after_handling(self, mock_config_class: Mock) -> None:
         mock_config_class.side_effect = Exception("予期しないエラー")
         provider = Mock(spec=LoggerProvider)
 
-        with patch(
-            "src.shopping_reminder.lambda_handler.get_logger_provider", return_value=provider
-        ):
+        with patch("lambda_handler.get_logger_provider", return_value=provider):
             handler({}, None)
 
         provider.force_flush.assert_called_once_with(timeout_millis=LOG_FLUSH_TIMEOUT_MILLIS)
@@ -291,24 +285,22 @@ class TestLambdaHandlerFlushLogs:
         provider = Mock(spec=LoggerProvider)
 
         with (
-            patch(
-                "src.shopping_reminder.lambda_handler.get_logger_provider", return_value=provider
-            ),
-            patch("src.shopping_reminder.lambda_handler._handle", side_effect=RuntimeError("boom")),
+            patch("lambda_handler.get_logger_provider", return_value=provider),
+            patch("lambda_handler._handle", side_effect=RuntimeError("boom")),
             pytest.raises(RuntimeError),
         ):
             handler({}, None)
 
         provider.force_flush.assert_called_once()
 
-    @patch("src.shopping_reminder.lambda_handler.Config")
+    @patch("lambda_handler.Config")
     def test_skips_flush_without_sdk(self, mock_config_class: Mock) -> None:
         # SDK が設定されていないときは、API の ProxyLoggerProvider が返る（force_flush が無い）。
         # ProxyLoggerProvider は公開されていないので、同じく force_flush の無い公開の NoOpLoggerProvider で代える
         mock_config_class.side_effect = Exception("予期しないエラー")
 
         with patch(
-            "src.shopping_reminder.lambda_handler.get_logger_provider",
+            "lambda_handler.get_logger_provider",
             return_value=NoOpLoggerProvider(),
         ):
             response = handler({}, None)

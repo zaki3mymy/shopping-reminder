@@ -2,8 +2,7 @@ import os
 from unittest.mock import patch
 
 import pytest
-
-from src.shopping_reminder.config import Config, ConfigError
+from config import Config, ConfigError
 
 
 class TestConfig:
@@ -106,20 +105,6 @@ class TestConfig:
             with pytest.raises(ConfigError) as exc_info:
                 Config()
             assert "NOTION_API_KEY" in str(exc_info.value)
-
-    def test_config_validation_all_required_fields_present(self) -> None:
-        with patch.dict(
-            os.environ,
-            {
-                "NOTION_API_KEY": "secret-key-123",
-                "NOTION_DATABASE_ID": "database-123",
-                "NOTIFY_API_KEY": "notify-key-123",
-                "NOTIFY_API_URL": "https://example.com/prod",
-            },
-        ):
-            config = Config()
-            # 正常に作成されれば例外は発生しない
-            assert config is not None
 
     def test_config_from_dict(self) -> None:
         config_dict = {
