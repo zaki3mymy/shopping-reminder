@@ -106,6 +106,23 @@ class TestConfig:
                 Config()
             assert "NOTION_API_KEY" in str(exc_info.value)
 
+    def test_config_strips_surrounding_whitespace(self) -> None:
+        """シークレットの前後に空白や改行が混じっていても取り除く"""
+        values = {
+            "NOTION_API_KEY": " secret-key-123\n",
+            "NOTION_DATABASE_ID": "\tdatabase-123 ",
+            "NOTIFY_API_KEY": "\nnotify-key-123\n",
+            "NOTIFY_API_URL": " https://example.com/prod\n",
+        }
+        with patch.dict(os.environ, values):
+            from_env = Config()
+
+        for config in (from_env, Config.from_dict(values)):
+            assert config.notion_api_key == "secret-key-123"
+            assert config.notion_database_id == "database-123"
+            assert config.notify_api_key == "notify-key-123"
+            assert config.notify_api_url == "https://example.com/prod"
+
     def test_config_from_dict(self) -> None:
         config_dict = {
             "NOTION_API_KEY": "secret-key-456",
