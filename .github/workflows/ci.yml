@@ -25,6 +25,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
       all_files: ${{ steps.filter.outputs.all_files }}
+      terraform: ${{ steps.filter.outputs.terraform }}
 
     steps:
     - name: Check changed files
@@ -36,6 +37,7 @@ jobs:
         if [ "${{ github.event_name }}" != "pull_request" ]; then
           echo "code=true" >> "$GITHUB_OUTPUT"
           echo "all_files=true" >> "$GITHUB_OUTPUT"
+          echo "terraform=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
         # 名前を変えたファイルは、変更前の名前も判定に入れる（src から外へ移した場合など）
@@ -43,6 +45,7 @@ jobs:
           --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
         code=false
         all_files=false
+        terraform=false
         while IFS= read -r f; do
           case "$f" in
             src/* | tests/* | terraform/* | scripts/* | \
@@ -58,10 +61,14 @@ jobs:
             .pre-commit-config.yaml | flake.nix | flake.lock | uv.lock)
               all_files=true
               ;;
+            terraform/*)
+              terraform=true
+              ;;
           esac
         done < "$RUNNER_TEMP/files.txt"
         echo "code=$code" | tee -a "$GITHUB_OUTPUT"
         echo "all_files=$all_files" | tee -a "$GITHUB_OUTPUT"
+        echo "terraform=$terraform" | tee -a "$GITHUB_OUTPUT"
 
   # lint・型・形式・Terraform の検査は pre-commit に集めて、手元と同じフックを flake.nix の devShell の中で実行する
   pre-commit:
@@ -113,9 +120,15 @@ jobs:
       with:
         terraform_version: "~1.9.0"
 
-    # backend（S3）に接続しないので AWS の認証情報は不要
+    # terraform validate のフックは .tf を検査するときだけ動くので、そのときだけ init する。
+    # backend（S3）に接続しないので AWS の認証情報は不要。
+    # プロバイダー（約 7 秒）は本番と dev で同じなので、キャッシュに置いて 1 回だけダウンロードする
     - name: Terraform init (for validate)
+      if: needs.changes.outputs.terraform == 'true' || needs.changes.outputs.all_files == 'true'
+      env:
+        TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/terraform-plugin-cache
       run: |
+        mkdir -p "$TF_PLUGIN_CACHE_DIR"
         terraform -chdir=terraform/environments/production init -backend=false
         terraform -chdir=terraform/environments/dev init -backend=false
 
@@ -208,9 +221,10 @@ jobs:
   terraform-plan:
     runs-on: ubuntu-latest
     name: Terraform Plan
-    if: github.event_name == 'pull_request'
-    # Terraform の整形・検証・TFLint・terraform-docs の検査は pre-commit のジョブで行う
-    needs: pre-commit
+    # Terraform の整形・検証・TFLint・terraform-docs の検査は pre-commit のジョブで行う。
+    # その成功は待たない。成果物を使わず、失敗したときは CI result が失敗になるため
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     # main（リリース）への PR は本番環境、develop への PR は dev 環境に対して plan する
     environment: ${{ github.base_ref == 'main' && 'prod' || 'develop' }}
     permissions:
