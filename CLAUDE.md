@@ -16,14 +16,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### コード品質
 
-- `uv run ruff check` - コードのリント実行（行長100文字、ダブルクォート）
+コマンドは `Makefile` のターゲットにまとめている（`make` で一覧が出る）。pre-commit のフックも、これらのターゲットを呼ぶ。
+
+- `make lint` - コードのリント実行（行長100文字、ダブルクォート）
 - `uv run ruff check --fix` - リント問題の自動修正
-- `uv run ruff format` - コードフォーマット
-- `uv run mypy` - 型チェック実行（未型付け定義もチェック）
+- `make fmt` - コードフォーマット
+- `make type-check` - 型チェック実行（未型付け定義もチェック）
 
 ### テスト実行
 
-- `uv run pytest` - 全テストを実行
+- `make test` - 全テストを実行
 - `uv run pytest tests/shopping_reminder/test_specific.py` - 特定テストファイルを実行
 - `uv run pytest -k "test_name"` - パターンマッチするテストを実行
 - `uv run pytest tests/shopping_reminder/test_e2e.py` - E2Eテストを実行（外部へのアクセスは不要）
@@ -32,7 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### pre-commitフック
 
 - pre-commit は flake.nix の devShell で入る。開発環境に入ると（`direnv allow` または `nix develop`）、shellHook がフックを入れる
-- `pre-commit run --all-files` - 全ファイルに対してフックを手動実行
+- `make pre-commit` - 全ファイルに対してフックを手動実行
 - フックにはリント、型チェック、末尾空白除去、AWS認証情報チェックが含まれる
 - 単体テストはpre-merge-commitステージで実行される
 
@@ -90,7 +92,8 @@ Markdownファイル作成・編集時は以下を実行：
 ## Terraform
 
 - Googleベストプラクティスに準拠した構造
-- `terraform fmt`, `terraform validate`, `terraform plan` で検証
+- `make tf-fmt`、`make tf-validate`、`make tf-lint` と、`terraform plan` で検証
+- `.tf` を変えたら、`make tf-docs` で README.md を作り直す（pre-commit のフックでも動く）
 
 ## GitHub開発ワークフロー
 

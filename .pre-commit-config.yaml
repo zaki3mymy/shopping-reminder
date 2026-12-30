@@ -20,90 +20,63 @@ repos:
         pass_filenames: false
 
 # lint と形式の検査は、ここに集めて CI でも同じものを使う（ci.yml の pre-commit ジョブ）
+# コマンドは Makefile に書き、フックは make のターゲットを呼ぶ（どのフックも、変わったファイルだけでなく全体を検査する）
 -   repo: local
     hooks:
     -   id: lint
         name: Lint Python files
-        entry: uv run ruff check
-        language: python
+        entry: make lint
+        language: system
         types: [file, python]
+        pass_filenames: false
 
     -   id: format
         name: Format Python files
-        entry: uv run ruff format
-        language: python
+        entry: make fmt
+        language: system
         types: [file, python]
+        pass_filenames: false
 
     -   id: type-check
         name: Type check Python files
-        entry: uv run mypy
-        language: python
+        entry: make type-check
+        language: system
         types: [file, python]
         exclude: ^(tests/|scripts/).*$
+        pass_filenames: false
 
     -   id: terraform-fmt
         name: Format Terraform files
-        entry: terraform fmt -check -recursive
+        entry: make tf-fmt
         language: system
-        types: [file]
         files: \.tf$
-        args: [-write=true]
-
-    -   id: terraform-validate-production
-        name: Validate Terraform production environment
-        entry: bash -c "cd terraform/environments/production && terraform validate"
-        language: system
-        types: [file]
-        files: ^terraform/environments/production/.*\.tf$
         pass_filenames: false
 
-    -   id: terraform-validate-dev
-        name: Validate Terraform dev environment
-        entry: bash -c "cd terraform/environments/dev && terraform validate"
+    -   id: terraform-validate
+        name: Validate Terraform environments
+        entry: make tf-validate
         language: system
-        types: [file]
-        files: ^terraform/environments/dev/.*\.tf$
+        files: (\.tf|\.terraform\.lock\.hcl)$
         pass_filenames: false
 
     -   id: tflint
         name: TFLint
-        entry: tflint --chdir=terraform/ --recursive
+        entry: make tf-lint
         language: system
-        types: [file]
         files: \.tf$
         pass_filenames: false
 
-    -   id: terraform-docs-module
-        name: Terraform Docs - Module
-        entry: terraform-docs
+    -   id: terraform-docs
+        name: Terraform Docs
+        entry: make tf-docs
         language: system
-        types: [file]
-        files: ^terraform/modules/shopping-reminder/.*\.tf$
-        args: [--config=terraform/modules/shopping-reminder/.terraform-docs.yml terraform/modules/shopping-reminder/]
-        pass_filenames: false
-
-    -   id: terraform-docs-production
-        name: Terraform Docs - Production
-        entry: terraform-docs
-        language: system
-        types: [file]
-        files: ^terraform/environments/production/.*\.tf$
-        args: [--config=terraform/environments/production/.terraform-docs.yml terraform/environments/production/]
-        pass_filenames: false
-
-    -   id: terraform-docs-dev
-        name: Terraform Docs - Dev
-        entry: terraform-docs
-        language: system
-        types: [file]
-        files: ^terraform/environments/dev/.*\.tf$
-        args: [--config=terraform/environments/dev/.terraform-docs.yml terraform/environments/dev/]
+        files: \.tf$
         pass_filenames: false
 
     -   id: unit-test
         name: Run unit tests
-        entry: uv run pytest --cov src --cov-branch --cov-report term-missing --cov-report xml --cov-report html
-        language: python
+        entry: make test
+        language: system
         types: [file, python]
         stages: [pre-merge-commit]
         pass_filenames: false

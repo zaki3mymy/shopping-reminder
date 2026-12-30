@@ -50,7 +50,7 @@ jobs:
           case "$f" in
             src/* | tests/* | terraform/* | scripts/* | \
             pyproject.toml | uv.lock | .pre-commit-config.yaml | .python-version | \
-            flake.nix | flake.lock | .github/workflows/ci.yml)
+            Makefile | flake.nix | flake.lock | .github/workflows/ci.yml)
               echo "matched: $f"
               code=true
               ;;
@@ -58,7 +58,7 @@ jobs:
           # 検査の決まり（フックとそのバージョン）やツールのバージョンが変わったら、
           # 変わっていないファイルも結果が変わりうるので、すべてのファイルを検査する
           case "$f" in
-            .pre-commit-config.yaml | flake.nix | flake.lock | uv.lock)
+            .pre-commit-config.yaml | Makefile | flake.nix | flake.lock | uv.lock)
               all_files=true
               ;;
             terraform/*)
