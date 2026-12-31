@@ -102,7 +102,10 @@ class NotifyClient:
         """通知APIにPOSTリクエストを送信"""
         logger.info(f"Making POST request to: {url}")
 
-        json_data = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        json_data = json.dumps(
+            data,
+            ensure_ascii=False,  # pragma: no mutate  None にしても結果は同じ
+        ).encode("utf-8")
         logger.info(f"Request data size: {len(json_data)} bytes")
 
         request = urllib.request.Request(
@@ -112,7 +115,7 @@ class NotifyClient:
                 "x-api-key": self.config.notify_api_key,
                 "Content-Type": "application/json",
             },
-            method="POST",
+            method="POST",  # pragma: no mutate  data があれば、省いても POST になる
         )
 
         logger.info("Sending request to Notify API...")
@@ -138,7 +141,7 @@ class NotifyClient:
                     )
 
         except urllib.error.HTTPError as e:
-            error_message = e.read().decode("utf-8") if e.fp else "Unknown error"
+            error_message = e.read().decode("utf-8")
             logger.exception(f"HTTP error occurred: {e.code} - {error_message}")
             raise NotifyAPIError(f"HTTP error {e.code}: {error_message}") from e
         except urllib.error.URLError as e:

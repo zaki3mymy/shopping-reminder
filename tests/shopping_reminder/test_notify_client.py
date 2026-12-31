@@ -84,7 +84,7 @@ class TestNotifyClient:
 
         assert result.success is False
         assert "通知の送信に失敗しました" in result.message
-        assert "HTTP error 500" in result.error
+        assert result.error == "HTTP error 500: "
 
     @patch("urllib.request.urlopen")
     def test_send_notification_http_error_includes_response_body(self, mock_urlopen: Mock) -> None:
@@ -165,7 +165,8 @@ class TestNotifyClient:
         assert request.get_method() == "POST"
         assert request.get_header("X-api-key") == "test_notify_key"
         assert request.get_header("Content-type") == "application/json"
-        assert "牛乳" in json.loads(request.data)["message"]
+        # 日本語を \uXXXX にせず、そのまま送る
+        assert "牛乳".encode() in request.data
 
     @patch("urllib.request.urlopen")
     def test_send_notification_dry_run(self, mock_urlopen: Mock) -> None:

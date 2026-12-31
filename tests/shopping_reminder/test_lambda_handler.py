@@ -1,4 +1,3 @@
-import json
 from typing import Any
 from unittest.mock import Mock, patch
 
@@ -201,12 +200,11 @@ class TestLambdaHandler:
 
         response = handler(event, context)
 
-        assert response["statusCode"] == 200
-        assert response["headers"]["Content-Type"] == "application/json"
-
-        body = json.loads(response["body"])
-        assert body["success"] is True
-        assert "2件の未チェック項目について通知を送信しました" in body["message"]
+        assert response == {
+            "statusCode": 200,
+            "headers": {"Content-Type": "application/json"},
+            "body": '{"success": true, "message": "2件の未チェック項目について通知を送信しました。"}',
+        }
 
         mock_config_class.assert_called_once()
         mock_processor_class.assert_called_once_with(mock_config)
@@ -221,11 +219,14 @@ class TestLambdaHandler:
 
             response = handler(event, context)
 
-            assert response["statusCode"] == 400
-            body = json.loads(response["body"])
-            assert body["success"] is False
-            assert "設定エラー" in body["message"]
-            assert "NOTION_API_KEY is required" in body["error"]
+        assert response == {
+            "statusCode": 400,
+            "headers": {"Content-Type": "application/json"},
+            "body": (
+                '{"success": false, "message": "設定エラーが発生しました。", '
+                '"error": "NOTION_API_KEY is required"}'
+            ),
+        }
 
     @patch("lambda_handler.Config")
     @patch("lambda_handler.ShoppingReminderProcessor")
@@ -248,11 +249,14 @@ class TestLambdaHandler:
 
         response = handler(event, context)
 
-        assert response["statusCode"] == 500
-        body = json.loads(response["body"])
-        assert body["success"] is False
-        assert "処理中にエラーが発生しました" in body["message"]
-        assert "データベースクエリエラー" in body["error"]
+        assert response == {
+            "statusCode": 500,
+            "headers": {"Content-Type": "application/json"},
+            "body": (
+                '{"success": false, "message": "処理中にエラーが発生しました。", '
+                '"error": "データベースクエリエラー"}'
+            ),
+        }
 
     @patch("lambda_handler.Config")
     def test_handler_unexpected_error(self, mock_config_class: Mock) -> None:
@@ -263,11 +267,24 @@ class TestLambdaHandler:
 
         response = handler(event, context)
 
-        assert response["statusCode"] == 500
-        body = json.loads(response["body"])
-        assert body["success"] is False
-        assert "予期しないエラーが発生しました" in body["message"]
-        assert "予期しないエラー" in body["error"]
+        assert response == {
+            "statusCode": 500,
+            "headers": {"Content-Type": "application/json"},
+            "body": (
+                '{"success": false, "message": "予期しないエラーが発生しました。", '
+                '"error": "予期しないエラー"}'
+            ),
+        }
+
+    @patch("lambda_handler.Config")
+    def test_handler_logs_request_id(
+        self, mock_config_class: Mock, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mock_config_class.side_effect = Exception("予期しないエラー")
+
+        handler({}, Mock(aws_request_id="test-request-id"))
+
+        assert "test-request-id" in caplog.text
 
 
 class TestLambdaHandlerFlushLogs:

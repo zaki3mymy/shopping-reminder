@@ -144,7 +144,8 @@ class TestNotionClient:
         assert request.get_header("Authorization") == "Bearer secret_test_key"
         assert request.get_header("Content-type") == "application/json"
         assert request.get_header("Notion-version") == "2022-06-28"
-        assert "Request headers" in caplog.text
+        # API キーは、先頭の10文字だけをログに出す
+        assert "'Authorization': 'Bearer secret_tes...'" in caplog.text
         assert "secret_test_key" not in caplog.text
 
     @patch("urllib.request.urlopen")
@@ -161,9 +162,8 @@ class TestNotionClient:
         assert "Unauthorized" in str(exc_info.value)
 
     @patch("urllib.request.urlopen")
-    def test_http_error_without_fp(self, mock_urlopen: Mock) -> None:
-        """HTTPError で e.fp が None の場合のテスト"""
-        # HTTPErrorのモックを作成し、fpをNoneに設定
+    def test_http_error_without_body(self, mock_urlopen: Mock) -> None:
+        """応答の本文がない HTTPError の場合のテスト"""
         http_error = urllib.error.HTTPError(
             url="https://test.com", code=500, msg="Internal Server Error", hdrs={}, fp=None
         )
@@ -172,7 +172,7 @@ class TestNotionClient:
         with pytest.raises(NotionAPIError) as exc_info:
             self.client.query_unchecked_items()
 
-        assert "HTTP error 500" in str(exc_info.value)
+        assert str(exc_info.value) == "HTTP error 500: "
 
     @patch("urllib.request.urlopen")
     def test_http_error_includes_response_body(self, mock_urlopen: Mock) -> None:
