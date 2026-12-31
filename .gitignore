@@ -235,3 +235,6 @@ terraform.rc
 
 # direnv（nix develop のキャッシュ）
 .direnv/
+
+# mutmut（ミューテーションテストの作業ディレクトリ）
+mutants/
