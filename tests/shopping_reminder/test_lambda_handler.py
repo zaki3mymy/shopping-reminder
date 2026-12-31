@@ -15,7 +15,6 @@ from opentelemetry.sdk.logs import LoggerProvider
 
 class TestShoppingReminderProcessor:
     def setup_method(self) -> None:
-        """各テストメソッドの前に実行される"""
         self.config = Config.from_dict(
             {
                 "NOTION_API_KEY": "secret_test_key",
@@ -36,7 +35,6 @@ class TestShoppingReminderProcessor:
     def test_process_with_unchecked_items(
         self, mock_notion_client_class: Mock, mock_notify_client_class: Mock
     ) -> None:
-        # モックの設定
         mock_notion = Mock()
         mock_notion_client_class.return_value = mock_notion
         mock_notify = Mock()
@@ -184,7 +182,6 @@ class TestLambdaHandler:
     @patch("lambda_handler.Config")
     @patch("lambda_handler.ShoppingReminderProcessor")
     def test_handler_success(self, mock_processor_class: Mock, mock_config_class: Mock) -> None:
-        # モックの設定
         mock_config = Mock()
         mock_config_class.return_value = mock_config
 
@@ -194,7 +191,6 @@ class TestLambdaHandler:
             success=True, message="2件の未チェック項目について通知を送信しました。"
         )
 
-        # イベントとコンテキストのダミー
         event: dict[str, Any] = {}
         context = Mock()
 

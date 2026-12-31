@@ -26,8 +26,6 @@ _unchecked_items_histogram = _meter.create_histogram(
 
 
 class ShoppingReminderProcessor:
-    """買い物リマインダーの処理を行うクラス"""
-
     def __init__(self, config: Config) -> None:
         self.config = config
         self.notion_client = NotionClient(config)
@@ -36,9 +34,7 @@ class ShoppingReminderProcessor:
 
     @_tracer.start_as_current_span("process")
     def process(self, dry_run: bool = False) -> NotificationResult:
-        """メイン処理を実行
-
-        dry_run が True のときは、通知APIに dry_run で送り、通知は送信しない
+        """dry_run が True のときは、通知APIに dry_run で送り、通知は送信しない
         （デプロイ後の動作確認用）
         """
         span = trace.get_current_span()
@@ -46,7 +42,6 @@ class ShoppingReminderProcessor:
         try:
             logger.info(f"Starting shopping reminder process (dry_run={dry_run})")
 
-            # 1. 未チェック項目を取得
             logger.info("Querying unchecked items from Notion database")
             unchecked_items = self.notion_client.query_unchecked_items()
             logger.info(f"Found {len(unchecked_items)} unchecked items")
@@ -55,7 +50,7 @@ class ShoppingReminderProcessor:
             for item in unchecked_items:
                 logger.info(f"Unchecked item: {item.name} (ID: {item.id})")
 
-            # 2. 通知を送信（未チェック項目がない場合も含む）
+            # 未チェック項目がない場合も呼ぶ
             logger.info("Sending notification")
             result = self.notify_client.send_notification(unchecked_items, dry_run=dry_run)
 
@@ -93,7 +88,6 @@ def flush_logs() -> None:
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-    """AWS Lambda のエントリーポイント"""
     try:
         return _handle(event, context)
     finally:
@@ -108,12 +102,10 @@ def _handle(event: dict[str, Any], context: Any) -> dict[str, Any]:
     )
 
     try:
-        # 1. 設定の読み込み
         logger.info("Loading configuration")
         config = Config()
         logger.info("Configuration loaded successfully")
 
-        # 2. 処理の実行
         logger.info("Initializing processor")
         # {"dry_run": true} で呼ばれたときは通知を送信しない（デプロイ後の動作確認用）。
         # EventBridge からの定期実行のイベントには dry_run がないので、通常どおり通知する
@@ -122,7 +114,6 @@ def _handle(event: dict[str, Any], context: Any) -> dict[str, Any]:
         processor = ShoppingReminderProcessor(config)
         result = processor.process(dry_run=dry_run)
 
-        # 3. レスポンスの作成
         if result.success:
             logger.info("Lambda execution completed successfully")
             return {

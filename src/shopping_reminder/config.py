@@ -9,20 +9,17 @@ logger = get_logger(__name__)
 
 
 class ConfigError(Exception):
-    """設定に関するエラー"""
+    pass
 
 
 @dataclass
 class Config:
-    """アプリケーションの設定を管理するクラス"""
-
     notion_api_key: str
     notion_database_id: str
     notify_api_key: str
     notify_api_url: str
 
     def __init__(self) -> None:
-        """環境変数から設定を読み込み"""
         logger.info("Loading configuration from environment variables")
 
         self.notion_api_key = self._get_required_env_var("NOTION_API_KEY")
@@ -41,7 +38,6 @@ class Config:
 
     @classmethod
     def from_dict(cls, config_dict: dict[str, Any]) -> Config:
-        """辞書から設定を作成"""
         config = cls.__new__(cls)  # __init__を呼ばずにインスタンスを作成
 
         config.notion_api_key = cls._get_required_dict_value(config_dict, "NOTION_API_KEY")
@@ -52,7 +48,6 @@ class Config:
         return config
 
     def _get_required_env_var(self, key: str) -> str:
-        """必須の環境変数を取得"""
         logger.info(f"Retrieving environment variable: {key}")
         value = os.environ.get(key)
         if not value or not value.strip():
@@ -63,7 +58,6 @@ class Config:
 
     @staticmethod
     def _get_required_dict_value(config_dict: dict[str, Any], key: str) -> str:
-        """必須の辞書の値を取得"""
         if key not in config_dict:
             raise ConfigError(f"Configuration key {key} is required")
         value = config_dict[key]
@@ -72,7 +66,6 @@ class Config:
         return str(value).strip()
 
     def __str__(self) -> str:
-        """設定の文字列表現（API keyは隠す）"""
         return (
             f"Config("
             f"notion_api_key=***HIDDEN***, "

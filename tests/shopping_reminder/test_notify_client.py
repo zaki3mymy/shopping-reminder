@@ -10,7 +10,6 @@ from notify_client import NotifyAPIError, NotifyClient
 
 class TestNotifyClient:
     def setup_method(self) -> None:
-        """各テストメソッドの前に実行される"""
         self.config = Config.from_dict(
             {
                 "NOTION_API_KEY": "secret_test_key",
@@ -50,7 +49,6 @@ class TestNotifyClient:
         assert result.success is True
         assert "未チェック項目はありません" in result.message
         assert result.error is None
-        # APIが呼ばれないことを確認
         mock_urlopen.assert_not_called()
 
     @patch("urllib.request.urlopen")
@@ -170,7 +168,6 @@ class TestNotifyClient:
 
     @patch("urllib.request.urlopen")
     def test_send_notification_dry_run(self, mock_urlopen: Mock) -> None:
-        """dry run のときは dry_run を付けて送る"""
         mock_response_data = {"message": "Dry run: would send 1 message(s) in 1 batch(es)"}
         mock_response = Mock()
         mock_response.read.return_value = json.dumps(mock_response_data).encode("utf-8")

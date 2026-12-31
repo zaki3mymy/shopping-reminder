@@ -16,12 +16,10 @@ _tracer = trace.get_tracer("shopping_reminder")
 
 
 class NotionAPIError(Exception):
-    """Notion API に関するエラー"""
+    pass
 
 
 class NotionClient:
-    """Notion API を操作するクライアント"""
-
     def __init__(self, config: Config) -> None:
         self.config = config
         self.base_url = "https://api.notion.com/v1"
@@ -30,7 +28,6 @@ class NotionClient:
 
     @_tracer.start_as_current_span("query_unchecked_items")
     def query_unchecked_items(self) -> list[ShoppingItem]:
-        """未チェック項目をデータベースから取得"""
         url = f"{self.base_url}/databases/{self.config.notion_database_id}/query"
         logger.info(f"Querying Notion database: {url}")
 
@@ -55,7 +52,6 @@ class NotionClient:
             logger.info(f"Response received for page {page_count}")
             logger.info(f"Response contains {len(response_data.get('results', []))} items")
 
-            # NotionDatabaseItemからShoppingItemに変換
             for item_data in response_data["results"]:
                 notion_item = NotionDatabaseItem(
                     id=item_data["id"], properties=item_data["properties"]
@@ -79,11 +75,9 @@ class NotionClient:
         return results
 
     def _build_filter_for_unchecked_items(self) -> dict[str, Any]:
-        """未チェック項目を取得するためのフィルターを構築"""
         return {"property": "完了", "checkbox": {"equals": False}}
 
     def _make_post_request(self, url: str, data: dict[str, Any]) -> dict[str, Any]:
-        """Notion APIにPOSTリクエストを送信"""
         logger.info(f"Making POST request to: {url}")
 
         json_data = json.dumps(data).encode("utf-8")
@@ -100,7 +94,6 @@ class NotionClient:
             method="POST",  # pragma: no mutate  data があれば、省いても POST になる
         )
 
-        # ログ出力時のみAPIキーをマスク
         headers_for_log = dict(request.headers)
         headers_for_log["Authorization"] = f"Bearer {self.config.notion_api_key[:10]}..."
         logger.info(f"Request headers: {headers_for_log}")

@@ -107,7 +107,6 @@ class TestConfig:
             assert "NOTION_API_KEY" in str(exc_info.value)
 
     def test_config_strips_surrounding_whitespace(self) -> None:
-        """シークレットの前後に空白や改行が混じっていても取り除く"""
         values = {
             "NOTION_API_KEY": " secret-key-123\n",
             "NOTION_DATABASE_ID": "\tdatabase-123 ",
@@ -147,21 +146,19 @@ class TestConfig:
         assert "NOTION_API_KEY" in str(exc_info.value)
 
     def test_config_from_dict_with_integer_values(self) -> None:
-        """数値が渡された場合の文字列変換テスト"""
         config_dict = {
-            "NOTION_API_KEY": 123456,  # 数値
+            "NOTION_API_KEY": 123456,
             "NOTION_DATABASE_ID": "database-456",
             "NOTIFY_API_KEY": "notify-key-456",
             "NOTIFY_API_URL": "https://example.com/prod",
         }
         config = Config.from_dict(config_dict)
-        assert config.notion_api_key == "123456"  # 文字列に変換される
+        assert config.notion_api_key == "123456"
         assert config.notion_database_id == "database-456"
 
     def test_config_from_dict_with_whitespace_only_value(self) -> None:
-        """空白のみの値の場合のテスト"""
         config_dict = {
-            "NOTION_API_KEY": "   ",  # 空白のみ
+            "NOTION_API_KEY": "   ",
             "NOTION_DATABASE_ID": "database-456",
             "NOTIFY_API_KEY": "notify-key-456",
             "NOTIFY_API_URL": "https://example.com/prod",

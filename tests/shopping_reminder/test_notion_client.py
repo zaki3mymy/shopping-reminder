@@ -10,7 +10,6 @@ from notion_client import NotionAPIError, NotionClient
 
 class TestNotionClient:
     def setup_method(self) -> None:
-        """各テストメソッドの前に実行される"""
         self.config = Config.from_dict(
             {
                 "NOTION_API_KEY": "secret_test_key",
@@ -26,7 +25,6 @@ class TestNotionClient:
 
     @patch("urllib.request.urlopen")
     def test_query_unchecked_items_success(self, mock_urlopen: Mock) -> None:
-        # モックレスポンスのデータ
         mock_response_data = {
             "results": [
                 {
@@ -76,7 +74,6 @@ class TestNotionClient:
 
     @patch("urllib.request.urlopen")
     def test_query_unchecked_items_pagination(self, mock_urlopen: Mock) -> None:
-        # 最初のページ
         first_page = {
             "results": [
                 {
@@ -91,7 +88,6 @@ class TestNotionClient:
             "next_cursor": "cursor123",
         }
 
-        # 2番目のページ
         second_page = {
             "results": [
                 {
@@ -105,7 +101,6 @@ class TestNotionClient:
             "has_more": False,
         }
 
-        # モックの設定：複数のレスポンスを順番に返す
         mock_response1 = Mock()
         mock_response1.read.return_value = json.dumps(first_page).encode("utf-8")
         mock_response1.getcode.return_value = 200
@@ -163,7 +158,6 @@ class TestNotionClient:
 
     @patch("urllib.request.urlopen")
     def test_http_error_without_body(self, mock_urlopen: Mock) -> None:
-        """応答の本文がない HTTPError の場合のテスト"""
         http_error = urllib.error.HTTPError(
             url="https://test.com", code=500, msg="Internal Server Error", hdrs={}, fp=None
         )
@@ -191,7 +185,6 @@ class TestNotionClient:
 
     @patch("urllib.request.urlopen")
     def test_url_error(self, mock_urlopen: Mock) -> None:
-        """URLError の場合のテスト"""
         url_error = urllib.error.URLError("Connection refused")
         mock_urlopen.side_effect = url_error
 
@@ -203,7 +196,6 @@ class TestNotionClient:
 
     @patch("urllib.request.urlopen")
     def test_json_decode_error(self, mock_urlopen: Mock) -> None:
-        """JSONDecodeError の場合のテスト"""
         mock_response = Mock()
         mock_response.read.return_value = b"invalid json{"
         mock_response.getcode.return_value = 200
