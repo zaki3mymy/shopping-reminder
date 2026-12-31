@@ -97,7 +97,7 @@ class NotionClient:
                 "Content-Type": "application/json",
                 "Notion-Version": "2022-06-28",
             },
-            method="POST",
+            method="POST",  # pragma: no mutate  data があれば、省いても POST になる
         )
 
         # ログ出力時のみAPIキーをマスク
@@ -127,7 +127,7 @@ class NotionClient:
                     )
 
         except urllib.error.HTTPError as e:
-            error_message = e.read().decode("utf-8") if e.fp else "Unknown error"
+            error_message = e.read().decode("utf-8")
             logger.exception(f"HTTP error occurred: {e.code} - {error_message}")
             raise NotionAPIError(f"HTTP error {e.code}: {error_message}") from e
         except urllib.error.URLError as e:

@@ -129,7 +129,8 @@ def _handle(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 "statusCode": 200,
                 "headers": {"Content-Type": "application/json"},
                 "body": json.dumps(
-                    {"success": True, "message": result.message}, ensure_ascii=False
+                    {"success": True, "message": result.message},
+                    ensure_ascii=False,  # pragma: no mutate  None にしても結果は同じ
                 ),
             }
         else:
@@ -139,7 +140,7 @@ def _handle(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 "headers": {"Content-Type": "application/json"},
                 "body": json.dumps(
                     {"success": False, "message": result.message, "error": result.error},
-                    ensure_ascii=False,
+                    ensure_ascii=False,  # pragma: no mutate  None にしても結果は同じ
                 ),
             }
 
@@ -150,7 +151,7 @@ def _handle(event: dict[str, Any], context: Any) -> dict[str, Any]:
             "headers": {"Content-Type": "application/json"},
             "body": json.dumps(
                 {"success": False, "message": "設定エラーが発生しました。", "error": str(e)},
-                ensure_ascii=False,
+                ensure_ascii=False,  # pragma: no mutate  None にしても結果は同じ
             ),
         }
     except Exception as e:
@@ -160,6 +161,6 @@ def _handle(event: dict[str, Any], context: Any) -> dict[str, Any]:
             "headers": {"Content-Type": "application/json"},
             "body": json.dumps(
                 {"success": False, "message": "予期しないエラーが発生しました。", "error": str(e)},
-                ensure_ascii=False,
+                ensure_ascii=False,  # pragma: no mutate  None にしても結果は同じ
             ),
         }
