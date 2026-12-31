@@ -37,7 +37,6 @@ dev = [
     "ruff>=0.12.9",
 ]
 
-# linter / formatter
 [tool.ruff]
 line-length = 100
 indent-width = 4
@@ -49,14 +48,12 @@ exclude = ["*.md"]
 [tool.ruff.lint.isort]
 known-first-party = ["shopping_reminder"]
 
-# type-checker
 [tool.mypy]
-check_untyped_defs = true  # 関数の引数/戻り値の型をチェックする
+check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = ["config", "notion_client", "notify_client", "models", "logger"]
 ignore_missing_imports = true
 
-# test
 [tool.pytest.ini_options]
 pythonpath = [".", "src/shopping_reminder"]
 testpaths = ["tests"]
