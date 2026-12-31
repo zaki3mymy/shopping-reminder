@@ -26,6 +26,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### テスト実行
 
 - `make test` - 全テストを実行
+- `make mutation-test` - ミューテーションテストを実行（詳細は `docs/DEVELOPMENT.md`）
 - `uv run pytest tests/shopping_reminder/test_specific.py` - 特定テストファイルを実行
 - `uv run pytest -k "test_name"` - パターンマッチするテストを実行
 - `uv run pytest tests/shopping_reminder/test_e2e.py` - E2Eテストを実行（外部へのアクセスは不要）

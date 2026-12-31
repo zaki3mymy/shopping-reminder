@@ -37,6 +37,10 @@
 4. **release**: タグから GitHub リリースを作る（zaki3mymy/actions の `create-release.yml`）
 5. **back-merge**: 本番（main）のデプロイの後に、main を develop に取り込む（`back-merge.yml` を呼び出す）
 
+### ミューテーションテスト - `mutation-test.yml`
+
+毎週月曜 8:37（日本時間）と手での実行（`workflow_dispatch`）で、mutmut を動かし、テストが検出できなかった変更を issue にまとめます。対応が必要なものがなくなったら、issue をクローズします。詳しくは [docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md) の「ミューテーションテスト」を見てください。
+
 ### リリース PR の作成 - `release-pr.yml`
 
 Actions の「Create release PR」を手で実行すると、次のバージョンを決めて `release: vX.Y.Z (develop → main)` の PR を作ります（開いていれば、タイトルと本文を最新にします）。本文はリリースノートです。タグは打ちません（main のデプロイの後に CD が打ちます）。マージは人が「Create a merge commit」で行います。

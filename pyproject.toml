@@ -30,6 +30,7 @@ where = ["src"]
 
 [dependency-groups]
 dev = [
+    "mutmut>=3.8.1",
     "mypy>=1.17.1",
     "pytest>=8.4.1",
     "pytest-cov>=6.2.1",
@@ -60,3 +61,15 @@ ignore_missing_imports = true
 pythonpath = [".", "src/shopping_reminder"]
 testpaths = ["tests"]
 addopts = "--cov src --cov-branch --cov-report term-missing --cov-report xml --cov-report html"
+
+# ミューテーションテスト（make mutation-test）
+[tool.mutmut]
+source_paths = ["src/"]
+pytest_add_cli_args = ["--no-cov", "-p", "tests.mutmut_imports"]
+# conftest.py は OTel のプロバイダーをプロセスで1回だけ設定できるので、テストの実行ごとにプロセスを分ける。
+# 既定の warmup（collect）は、分ける前のプロセスで conftest.py を読む。2回目の設定が効かず、OTel のテストが
+# 変更に関係なく失敗して、何でも「検出」になるので、none にする
+process_isolation = "forkserver"
+forkserver_warmup = "none"
+# ログの文言はテストで固定しないので、ミュータントを作らない
+do_not_mutate_patterns = ['logger\.']
