@@ -1,3 +1,5 @@
+"""アプリが作る OTel の span とメトリクスのテスト"""
+
 import json
 from typing import Any
 from unittest.mock import Mock, patch
