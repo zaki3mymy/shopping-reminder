@@ -24,7 +24,7 @@ _notification_counter = _meter.create_counter(
 
 
 class NotifyAPIError(Exception):
-    pass
+    """通知API に関するエラー"""
 
 
 class NotifyClient:
@@ -40,7 +40,10 @@ class NotifyClient:
     def send_notification(
         self, items: list[ShoppingItem], dry_run: bool = False
     ) -> NotificationResult:
-        """dry_run が True のときは、通知APIに dry_run を付けて送る（通知は送信されない）"""
+        """未チェック項目のリストを通知APIに送信
+
+        dry_run が True のときは、通知APIに dry_run を付けて送る（通知は送信されない）
+        """
         span = trace.get_current_span()
         span.set_attribute("notify.item_count", len(items))
         if not items:
@@ -85,6 +88,7 @@ class NotifyClient:
             )
 
     def _format_message(self, items: list[ShoppingItem]) -> str:
+        """通知用のメッセージを作成"""
         count = len(items)
         message = f"🛒 {count}件の未チェック項目があります:\n\n"
 
@@ -95,6 +99,7 @@ class NotifyClient:
         return message
 
     def _make_post_request(self, url: str, data: dict[str, Any]) -> dict[str, Any]:
+        """通知APIにPOSTリクエストを送信"""
         logger.info(f"Making POST request to: {url}")
 
         json_data = json.dumps(
