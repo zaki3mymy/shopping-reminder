@@ -18,8 +18,9 @@ dependencies = [
 ]
 
 [tool.uv]
-# uv のバージョン。CI（setup-uv）もローカルもこの範囲の uv を使う。
-required-version = ">=0.13,<0.14"
+# uv のバージョンの下限。CI（setup-uv）もローカルもこれ以上の uv を使う。
+# 上限は付けない。付けると、nixpkgs や Dependabot の uv が上限を超えるたびに、CI と依存の更新が失敗する
+required-version = ">=0.13"
 
 [build-system]
 requires = ["setuptools", "wheel"]
